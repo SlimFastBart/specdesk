@@ -55,6 +55,7 @@ def main(argv: list[str] | None = None, serve: Callable[..., None] = uvicorn.run
             system_prompt=system_prompt,
             allowed_tools=READ_ONLY_TOOLS,
             disallowed_tools=BLOCKED_TOOLS,
+            tools=READ_ONLY_TOOLS,
         )
 
     store = Store(args.db)

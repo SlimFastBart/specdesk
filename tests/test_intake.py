@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from specdesk.intake import BLOCKED_TOOLS, INTAKE_PROMPT, READ_ONLY_TOOLS, Chat, Questions, SpecDraft, parse_reply
 
 
@@ -13,6 +15,13 @@ def test_prompt_tells_the_model_to_read_the_project_and_never_change_it():
 
 def test_no_tool_is_both_read_only_and_blocked():
     assert not set(READ_ONLY_TOOLS) & set(BLOCKED_TOOLS)
+
+
+def test_the_decision_log_says_why_both_tool_layers_stay():
+    log = (Path(__file__).parents[1] / "docs" / "DECISIONS.md").read_text(encoding="utf-8")
+    entry = " ".join(log.partition("## 18. ")[2].split("\n## ")[0].split())
+    assert "`--tools` removes the tools" in entry
+    assert "the block list protects against a later change of the first" in entry
 
 
 def test_questions_are_the_numbered_lines_and_at_most_three():

@@ -59,6 +59,35 @@ def test_run_turn_passes_the_tool_lists(tmp_path):
     assert json.loads(event.text) == [*FLAGS, "--allowedTools", "Read", "--disallowedTools", "Bash"]
 
 
+def test_build_argv_restricts_the_tools_between_the_system_prompt_and_resume():
+    argv = build_argv(
+        ["claude"], "abc", "be brief",
+        allowed_tools=("Read",), disallowed_tools=("Bash",), tools=("Read", "Grep", "Glob"),
+    )
+    assert argv == [
+        "claude", *FLAGS, "--append-system-prompt", "be brief",
+        "--tools", "Read,Grep,Glob", "--strict-mcp-config",
+        "--allowedTools", "Read", "--disallowedTools", "Bash", "--resume", "abc",
+    ]
+    argv = build_argv(["claude"], "abc", "be brief", allowed_tools=("Read",), disallowed_tools=("Bash",), tools=None)
+    assert "--tools" not in argv and "--strict-mcp-config" not in argv
+
+
+def test_an_empty_tool_tuple_means_no_tools_at_all(tmp_path):
+    assert build_argv(["claude"], None, tools=()) == ["claude", *FLAGS, "--tools", "", "--strict-mcp-config"]
+    base = fake(tmp_path, "result(json.dumps(sys.argv[1:]))")
+    (event,) = run_turn("hi", base=base, tools=())
+    assert json.loads(event.text) == [*FLAGS, "--tools", "", "--strict-mcp-config"]
+
+
+def test_claude_receives_the_restricted_tools_exactly_as_built(tmp_path):
+    base = fake(tmp_path, "result(json.dumps(sys.argv[1:]))")
+    (event,) = run_turn("hi", base=base, system_prompt="be brief", resume="abc", tools=("Read", "Grep", "Glob"))
+    received = json.loads(event.text)
+    assert received == build_argv(base, "abc", "be brief", tools=("Read", "Grep", "Glob"))[len(base):]
+    assert received[received.index("--tools") + 1] == "Read,Grep,Glob"
+
+
 def test_run_turn_passes_the_system_prompt(tmp_path):
     base = fake(tmp_path, "result(json.dumps(sys.argv[1:]))")
     (event,) = run_turn("hi", base=base, system_prompt="be brief", resume="abc")

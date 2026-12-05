@@ -50,6 +50,9 @@ def test_main_builds_the_app_from_the_options(tmp_path, capsys):
     assert first["argv"][0] == "--extra"
     assert "--resume" not in first["argv"]
     assert second["argv"][-2:] == ["--resume", "s1"]
+    for turn in (first, second):
+        tools = turn["argv"].index("--tools")
+        assert turn["argv"][tools : tools + 3] == ["--tools", "Read,Grep,Glob", "--strict-mcp-config"]
     assert Path(first["cwd"]).samefile(work)
 
 
@@ -76,6 +79,7 @@ def test_main_defaults(tmp_path, monkeypatch, capsys):
             "system_prompt": f"{INTAKE_PROMPT}\n\n{project_summary(tmp_path)}",
             "allowed_tools": ("Read", "Grep", "Glob"),
             "disallowed_tools": ("Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"),
+            "tools": ("Read", "Grep", "Glob"),
         }
     ]
     assert (tmp_path / "specdesk.db").is_file()

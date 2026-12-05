@@ -143,3 +143,14 @@ the line after every action.
 Consequence: each turn reads the project folder once more and sends up to 6000 extra characters. A failed summary shows
 only in the server log. `api.py` depends on a private function of `context.py`. Approval counts folders named like specs
 and the summary does not, so with such a folder the shown number is not the one approval gives.
+
+## 18. The intake model gets only the three read tools
+Context: the block list of entry 15 names tools one by one, which leaves others open (`PowerShell`, MCP tools,
+subagents). A manual check with the real `claude` showed that `--tools "Read,Grep,Glob"` removes every writing tool, and
+that the model then answers that it cannot create files.
+Decision: every turn of `python -m specdesk` also passes `--tools Read,Grep,Glob` and `--strict-mcp-config`, so MCP
+servers from the user's settings are not loaded. `--allowedTools` and `--disallowedTools` stay. Both layers stay because
+`--tools` removes the tools, and the block list protects against a later change of the first.
+Consequence: this replaces the note in entry 15 that tools outside the list are not blocked. The intake model cannot use
+any MCP server, a read-only one too. The installed `claude` must know both flags. The read tools are still not confined to
+the project directory by specdesk.
