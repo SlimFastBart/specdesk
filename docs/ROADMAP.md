@@ -64,5 +64,4 @@ The panel at `/panel/` showed 26 tasks with verdicts and real durations. The fir
 - [x] Issues and pull requests over HTTP; the chat page takes a draft from the address (task 031)
 - [x] Issues and pull request buttons in the panel (task 032)
 
-The phase 4 gate check (manual, a real issue to a real pull request) is still to do.
-- [ ] Gate fix: verdict from the task branch and the issue number from the spec (task 034)
+- [x] Gate fix: verdict from the task branch and the issue number from the spec (task 034)
