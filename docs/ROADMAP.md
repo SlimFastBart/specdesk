@@ -57,3 +57,9 @@ Server started with `--project` on specdesk itself. `/api/context` returned the 
 ## Phase 3 gate check (manual, real claude and watcher, 2026-12-05)
 
 The panel at `/panel/` showed 26 tasks with verdicts and real durations. The first try found two faults: the Run button wrote to `Docs/Tasks/inbox` while the watcher reads `.spec-forge/inbox`, and tasks that had already run still had a Run button (tasks 027 and 028 fixed both). Second try: Run on task 026 wrote `.spec-forge/inbox/026.run`, `spec-forge watch` took it, the panel showed `Agent: running 026` with the button disabled, the job ended GREEN with review PASS after 1:04, and the row showed the verdict and the duration. Phase 3 gate passed. Not checked: the 5-hour and 7-day meters with live numbers (the gate database had no chat turn yet, so they showed `-`).
+## Phase 4 (GitHub)
+
+- [ ] Read issues through `gh` (task 029)
+- [ ] Open a pull request for a green task (task 030)
+- [ ] Issues and pull requests over HTTP; the chat page takes a draft from the address (task 031)
+- [ ] Issues and pull request buttons in the panel (task 032)
