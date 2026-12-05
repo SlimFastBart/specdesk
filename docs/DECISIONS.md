@@ -175,3 +175,15 @@ the paths of its spec and report are built from the task found. Both texts are r
 dropped, and bad bytes are replaced. An unreadable spec is `""`, a missing or unreadable report `null`.
 Consequence: a task numbered 1000 or higher is in the list but cannot be read on its own. When two specs share a number,
 the first by slug is returned. Reading one task reads every spec in the folder.
+
+## 21. A task is queued by creating its run file
+Context: the owner should start a task without creating a file by hand. spec-forge takes a job when
+`Docs/Tasks/inbox/NNN.run` appears.
+Decision: `queue.queue_task`, served as `POST /api/tasks/{number}/run`, creates that file empty and never overwrites one.
+It refuses, in this order, a number that is not three digits or has no spec (`unknown-task`, 404), a status other than
+`todo` in any case (`not-todo`), an existing run file (`already-queued`) and a running agent (`agent-busy`, the last
+three 409). The reason is the `detail` of the answer. The file name is built from the task found in `list_tasks`.
+Consequence: this replaces the note in entry 19 that `queue.py` writes nothing. An `unknown` agent state does not block,
+and neither does another task's run file that the agent has not taken yet. A task numbered 1000 or higher cannot be
+queued. The route takes no body and checks no origin, so a web page open in the owner's browser can send this request to
+the local server and start a `todo` task.

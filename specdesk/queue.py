@@ -1,4 +1,4 @@
-"""Read the task list and the agent state of a spec-forge project from its files; nothing is written."""
+"""The queue of a spec-forge project, kept in its files: read the tasks and the agent state, and queue a task."""
 
 import json
 import os
@@ -34,6 +34,14 @@ class AgentState:
     job: str | None
     time: str | None
     outcome: str | None
+
+
+class QueueError(Exception):
+    """A task cannot be queued; reason is unknown-task, not-todo, already-queued or agent-busy."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 def _read(path: Path) -> str:
@@ -124,3 +132,26 @@ def agent_state(project_dir: Path) -> AgentState:
         return AgentState("unknown", None, None, None)
     time, running, done, outcome = match.groups()
     return AgentState("running" if running else "idle", running or done, time, outcome)
+
+
+def queue_task(project_dir: Path, number: str) -> Path:
+    """Write the empty file that makes spec-forge take task `number`, and return its path; or raise QueueError."""
+    task = None
+    if re.fullmatch(r"[0-9]{3}", number):
+        task = next((task for task in list_tasks(project_dir) if task.number == number), None)
+    if task is None:
+        raise QueueError("unknown-task")
+    if task.status.lower() != "todo":
+        raise QueueError("not-todo")
+    path = project_dir / "Docs" / "Tasks" / "inbox" / f"{task.number}.run"
+    if path.exists():
+        raise QueueError("already-queued")
+    if agent_state(project_dir).state == "running":
+        raise QueueError("agent-busy")
+    path.parent.mkdir(exist_ok=True)
+    try:
+        path.open("x").close()
+    except FileExistsError as error:
+        # another request wrote it since the check above
+        raise QueueError("already-queued") from error
+    return path

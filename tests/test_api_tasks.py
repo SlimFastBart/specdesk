@@ -127,3 +127,48 @@ def test_bytes_that_are_not_utf8_are_replaced(project):
     assert response.status_code == 200
     assert response.json()["spec"].splitlines() == ["# Task 002: caf�"]
     assert response.json()["report"].splitlines() == ["bad � byte"]
+
+
+def test_queuing_a_task_is_accepted(project):
+    with client_for(project) as client:
+        response = client.post("/api/tasks/002/run")
+    assert response.status_code == 202
+    assert response.json() == {"queued": "002"}
+    assert (project / "Docs" / "Tasks" / "inbox" / "002.run").is_file()
+
+
+@pytest.mark.parametrize(
+    ("number", "agent", "status", "reason"),
+    [
+        ("003", None, 404, "unknown-task"),
+        ("abc", None, 404, "unknown-task"),
+        ("010", None, 409, "not-todo"),
+        ("002", "12:00 RUNNING 001\n", 409, "agent-busy"),
+    ],
+)
+def test_a_refused_task_gives_its_status_and_reason(project, number, agent, status, reason):
+    if agent:
+        (project / ".spec-forge" / "agent_status.txt").write_text(agent, encoding="utf-8")
+    with client_for(project) as client:
+        response = client.post(f"/api/tasks/{number}/run")
+    assert response.status_code == status
+    assert response.json() == {"detail": reason}
+    assert not (project / "Docs" / "Tasks" / "inbox").exists()
+
+
+@pytest.mark.parametrize("folder", [None, "missing"])
+def test_without_a_project_folder_nothing_is_queued(tmp_path, folder):
+    with client_for(folder and tmp_path / folder) as client:
+        response = client.post("/api/tasks/002/run")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "no project folder"}
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_queuing_twice_is_refused_the_second_time(project):
+    with client_for(project) as client:
+        first = client.post("/api/tasks/002/run")
+        second = client.post("/api/tasks/002/run")
+    assert first.status_code == 202
+    assert second.status_code == 409
+    assert second.json() == {"detail": "already-queued"}
