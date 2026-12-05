@@ -31,3 +31,9 @@ On Windows, this starts the server for a project (defaults: the current director
 2. If questions come back, fill in the answers and press "Send answers".
 3. A spec draft opens in a panel, with any problems the check found. Approve is available when there are none.
 4. Approve writes the spec to `<project>/Docs/Tasks/NNN-<slug>.md`; Reject discards the draft.
+
+## Project context
+
+Every turn sends the model a summary of the `--project` folder: its layout, test command, specs with the next number,
+and the first lines of its `CLAUDE.md`. It is built anew each turn, so new files show up. The page shows the project
+name, the test command and the next spec number above the message box.

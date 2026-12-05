@@ -124,6 +124,21 @@ def test_an_unreachable_server_is_reported_once(html):
     assert "if (error.message === UNREACHABLE) return;" in function(html, "run")
 
 
+def test_page_shows_the_project_context_line(html):
+    assert html.count('id="project"') == 1
+    shown = function(html, "refreshContext")
+    assert 'fetch("/api/context")' in shown
+    assert (
+        'byId("project").textContent = '
+        '`Project: ${context.project} · tests: ${context.test_command ?? "none"} · next: ${context.next_number}`'
+    ) in shown
+    # without a project folder: an empty line and no error
+    assert re.search(r'if \(response\.status === 404\) \{\s*byId\("project"\)\.textContent = "";\s*return;', shown)
+    assert shown.index("response.status === 404") < shown.index("checked(response)")
+    # loaded with the page and again after every action, so the next number follows an approval
+    assert "await refreshContext();" in function(html, "run")
+
+
 def test_start_script_passes_project_and_port():
     script = (Path(__file__).parents[1] / "scripts" / "start.ps1").read_text(encoding="utf-8")
     assert "[string]$Project = (Get-Location).Path" in script

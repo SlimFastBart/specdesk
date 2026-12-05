@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import specdesk.__main__ as start
+from specdesk.context import project_summary
 from specdesk.intake import INTAKE_PROMPT
 from specdesk.store import Store
 from specdesk.stream import StreamEvent
@@ -72,7 +73,7 @@ def test_main_defaults(tmp_path, monkeypatch, capsys):
             "base": ["claude"],
             "resume": None,
             "cwd": Path.cwd(),
-            "system_prompt": INTAKE_PROMPT,
+            "system_prompt": f"{INTAKE_PROMPT}\n\n{project_summary(tmp_path)}",
             "allowed_tools": ("Read", "Grep", "Glob"),
             "disallowed_tools": ("Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"),
         }

@@ -92,7 +92,10 @@ def test_every_turn_gets_the_intake_prompt(client, runner, conversation):
     send(client, conversation, "one")
     send(client, conversation, "two")
 
-    assert [system for _, _, system in runner.calls] == [INTAKE_PROMPT] * 3  # the repair too
+    systems = [system for _, _, system in runner.calls]
+    assert len(systems) == 3  # the repair too
+    # followed by the summary of the project folder
+    assert all(system.startswith(f"{INTAKE_PROMPT}\n\nProject: ") for system in systems)
 
 
 def test_a_flawed_spec_is_repaired_in_the_same_conversation_without_streaming(client, runner, store, conversation):

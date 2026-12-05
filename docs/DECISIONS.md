@@ -132,3 +132,14 @@ reference, so another unmarked mention of the same path is still checked. An abs
 `./a`) give one problem, with the code `missing-path`.
 Consequence: URLs, routes such as `/api/usage` and dotted names such as `store.draft` count as paths in these two sections
 and block approval. A draft is checked when it is saved, not again on approval.
+
+## 17. The project summary is built for every turn and is never a reason to fail one
+Context: the model should see the project as it is now, and the page should say which project the chat works on.
+Decision: every turn, the repair turn too, passes `INTAKE_PROMPT`, a blank line and a fresh `project_summary` as the
+system prompt. When building it raises, the error is logged and the prompt is `INTAKE_PROMPT` alone. `GET /api/context`
+answers 404 without a project folder. It takes the next number from the helper that writes the summary's `Specs` section
+(private to `context.py`), so the two agree and a summary that is too long does not break the endpoint. The page reloads
+the line after every action.
+Consequence: each turn reads the project folder once more and sends up to 6000 extra characters. A failed summary shows
+only in the server log. `api.py` depends on a private function of `context.py`. Approval counts folders named like specs
+and the summary does not, so with such a folder the shown number is not the one approval gives.

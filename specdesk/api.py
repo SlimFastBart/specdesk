@@ -1,6 +1,7 @@
 """The chat over HTTP; answers are streamed as server-sent events."""
 
 import json
+import logging
 import re
 import threading
 from collections.abc import Callable, Generator, Iterator
@@ -11,6 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
+from specdesk.context import _specs, detect_test_command, project_summary
 from specdesk.handling import handle_reply
 from specdesk.intake import INTAKE_PROMPT
 from specdesk.runner import ClaudeError
@@ -60,8 +62,20 @@ def _record(store: Store, usages: list[dict], cost_usd: float) -> None:
     store.record_usage(**usages[-1], cost_usd=cost_usd)
 
 
+def _system_prompt(project_dir: Path | None) -> str:
+    """The intake prompt, followed by what the project looks like right now when that can be told."""
+    if project_dir is None:
+        return INTAKE_PROMPT
+    try:
+        return f"{INTAKE_PROMPT}\n\n{project_summary(project_dir)}"
+    except Exception:
+        # the summary only helps the model; the turn matters more
+        logging.getLogger(__name__).exception("cannot summarize the project %s", project_dir)
+        return INTAKE_PROMPT
+
+
 def _turn(
-    store: Store, run_turn: TurnRunner, conversation_id: int, prompt: str
+    store: Store, run_turn: TurnRunner, conversation_id: int, prompt: str, project_dir: Path | None
 ) -> Generator[str, None, tuple[str, str, float]]:
     """Run one turn, yielding its events for the client; return its text, session and cost, or raise ClaudeError."""
     parts: list[str] = []
@@ -70,7 +84,7 @@ def _turn(
     cost_usd = 0.0
     error = None
     try:
-        for event in run_turn(prompt, store.session(conversation_id), INTAKE_PROMPT):
+        for event in run_turn(prompt, store.session(conversation_id), _system_prompt(project_dir)):
             session_id = event.session_id or session_id
             if event.kind == "text":
                 parts.append(event.text)
@@ -91,9 +105,11 @@ def _turn(
     return "".join(parts), session_id, cost_usd
 
 
-def _repair(store: Store, run_turn: TurnRunner, conversation_id: int, problem_text: str) -> str:
+def _repair(
+    store: Store, run_turn: TurnRunner, conversation_id: int, problem_text: str, project_dir: Path | None
+) -> str:
     """Run one more turn of the conversation without showing it to the client; return its text."""
-    turn = _turn(store, run_turn, conversation_id, problem_text)
+    turn = _turn(store, run_turn, conversation_id, problem_text, project_dir)
     try:
         while True:
             next(turn)
@@ -108,7 +124,7 @@ def _answer(
     store: Store, run_turn: TurnRunner, conversation_id: int, prompt: str, project_dir: Path | None
 ) -> Iterator[str]:
     try:
-        text, session_id, cost_usd = yield from _turn(store, run_turn, conversation_id, prompt)
+        text, session_id, cost_usd = yield from _turn(store, run_turn, conversation_id, prompt, project_dir)
     except ClaudeError as failure:
         yield _sse("error", {"message": str(failure)})
         return
@@ -121,7 +137,7 @@ def _answer(
         text,
         conversation_id=conversation_id,
         store=store,
-        repair=lambda problem_text: _repair(store, run_turn, conversation_id, problem_text),
+        repair=lambda problem_text: _repair(store, run_turn, conversation_id, problem_text, project_dir),
         project_dir=project_dir,
     )
     if outcome.kind == "questions":
@@ -229,6 +245,17 @@ def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = No
             # the path of an approved draft stays: its file is still there
             store.set_draft_status(draft.id, "rejected", draft.path)
         return {"status": "rejected"}
+
+    @app.get("/api/context")
+    def context() -> dict:
+        if project_dir is None or not project_dir.is_dir():
+            raise HTTPException(404, "no project folder")
+        return {
+            "project": project_dir.resolve().name,
+            "test_command": detect_test_command(project_dir),
+            # the last line of the summary's specs, without building a summary that can be too long
+            "next_number": _specs(project_dir)[-1].removeprefix("Next number: "),
+        }
 
     @app.get("/api/usage")
     def usage() -> dict:
