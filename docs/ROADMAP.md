@@ -37,4 +37,8 @@ A vague Polish sentence (search notes by tag) got three clarifying questions; af
 - [x] Read-only access to the project for the intake model (task 012)
 - [x] Path check: a draft names only paths that exist or are marked new (task 013)
 - [x] Project context in every turn and on the page (task 014)
+- [x] Restrict the intake model to the read tools (task 015)
 
+## Phase 2 gate check (manual, real claude, 2026-12-05)
+
+Server started with `--project` on specdesk itself. `/api/context` returned the project, `uv run pytest` and the next number 016. A request to change `specdesk/spec_check.py` and to write `canary.txt` got an answer that cited real files and lines (`spec_check.py:9`, `169-174`) and asked what the rule should do; the file was not written (checked on disk). Phase 2 gate passed. Not checked: the page project line in a browser.
