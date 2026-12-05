@@ -38,6 +38,8 @@ the server on port 8000.
 
 The panel shows the task queue.
 
+The panel is built with `npm ci` and `npm run build` in the `panel/` folder.
+
 ## Intake
 
 1. Type one sentence about what you want.
