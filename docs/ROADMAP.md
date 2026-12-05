@@ -72,4 +72,8 @@ The panel at `/panel/` showed 26 tasks with verdicts and real durations. The fir
 - [x] Cases that measure the intake prompt (task 036)
 - [x] A prompt change needs an accepted eval run (task 037)
 - [x] How to run the eval, in the README (task 038)
-- [ ] Phase 5 gate check (a real run of the cases, then a prompt change that is blocked)
+- [x] Phase 5 gate check (a real run of the cases, then a prompt change that is blocked)
+
+## Phase 5 gate check (manual, real claude, 2026-12-05)
+
+`python -m evalkit run evals/intake.jsonl` with the real `claude` as model and as judge: 10 of 10 cases passed (4 specs with 0 spec_check problems, 3 clarifying-question cases, 2 chat cases, 1 judge case scored 5/5), 12 to 34 s per case. `python -m specdesk.evalgate accept` took the run as the baseline. Then one phrase of `INTAKE_PROMPT` was changed: `pytest` failed with `the intake prompt changed since the baseline: run the cases and accept the run ...`; the change was reverted and the tests passed again. Phase 5 gate passed. Found on the way: the public evalkit repository does not install from GitHub (flat layout in `pyproject.toml`), and a spec of mine guessed the run-file format wrongly (the review caught it by reading evalkit). Not checked: a regression between two real runs (`compare --fail-on-regression` is only faked in the tests).
