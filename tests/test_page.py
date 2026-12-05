@@ -145,6 +145,20 @@ def test_page_links_to_the_panel(html):
     assert "innerHTML" not in html
 
 
+def test_a_hash_with_conversation_and_draft_fills_the_box_without_sending(html):
+    opened = function(html, "openFromHash")
+    assert "new URLSearchParams(location.hash.slice(1))" in opened
+    assert 'params.get("c")' in opened
+    assert 'params.get("draft")' in opened
+    # without both parts nothing happens
+    guard = "if (!/^[0-9]+$/.test(id) || draft === null) return;"
+    assert opened.index(guard) < opened.index("await openConversation(Number(id));")
+    assert opened.index("await openConversation(Number(id));") < opened.index("input.value = draft;")
+    for sending in ("sendMessage", "submit", "send.click", "fetch("):
+        assert sending not in opened
+    assert "run(openFromHash);" in html
+
+
 def test_start_script_passes_project_and_port():
     script = (Path(__file__).parents[1] / "scripts" / "start.ps1").read_text(encoding="utf-8")
     assert "[string]$Project = (Get-Location).Path" in script

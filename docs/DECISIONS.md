@@ -294,3 +294,12 @@ verdict `GREEN`, checks the task, the branch and `gh` before it pushes, and its 
 plain `push` of `task/NNN`.
 Consequence: a green branch stays local until the owner asks. When `gh` fails after the push, the branch stays on
 `origin`; nothing is undone. The commands have no timeout, so a `git` or `gh` that hangs blocks its caller.
+
+## 34. An issue becomes a chat draft; a pull request is a route
+Context: the panel and the chat page need the issues and the pull request button over HTTP.
+Decision: `POST /api/issues/{number}/conversation` only creates a conversation and returns the issue as a draft message.
+The page takes it from `#c=<id>&draft=<text>` into the message box and does not send it, so the owner reads the text
+first. `POST /api/tasks/{number}/pr` requires a JSON body, also an empty object. `create_app` takes `issue_source`
+(anything with `list_issues` and `get_issue`, by default the `github` module) and `pr_opener`.
+Consequence: issue text, written by anyone who can open an issue, reaches the model only when the owner sends it. A
+reload of an address with a draft fills the box again. Every call of the conversation route creates a new conversation.

@@ -62,3 +62,14 @@ The queue of the `--project` folder as JSON; each answers 404 without a project 
 - `POST /api/tasks/{number}/run`: queue a `todo` task by writing `.spec-forge/inbox/NNN.run` inside the project, where
   the spec-forge watcher takes its jobs; answers 202, 404 for an unknown task, or 409 with `not-todo`, `already-queued`
   or `agent-busy`
+- `POST /api/tasks/{number}/pr` with `{"issue": 12}` or `{}`: push the branch of a green task and open a pull request,
+  which closes the issue when one is given; answers 201 with `url`, 404 with `unknown-task` or `no-branch`, 409 with
+  `not-green`, or 502 for `push-failed`, `pr-failed` and `gh-missing`
+
+GitHub issues of the project's repository, read through `gh`; both answer 404 without a project folder and 502 when `gh`
+fails.
+
+- `GET /api/issues`: the open issues with number, title, url and labels
+- `POST /api/issues/{number}/conversation`: create a conversation for the issue; answers 201 with `conversation_id` and
+  `draft`, the issue as a first message, which is not sent. The chat page opened at `/#c=<conversation_id>&draft=<draft,
+  URL-encoded>` shows it in the message box

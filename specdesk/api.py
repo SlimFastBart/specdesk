@@ -13,9 +13,12 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from specdesk import github
 from specdesk.context import detect_test_command, next_task_number, project_summary
+from specdesk.github import GithubError, issue_prompt
 from specdesk.handling import handle_reply
 from specdesk.intake import INTAKE_PROMPT
+from specdesk.pullrequest import PullRequestError, open_pull_request
 from specdesk.queue import QueueError, Task, agent_state, job_history, list_tasks, queue_task
 from specdesk.runner import ClaudeError
 from specdesk.store import ConversationInfo, Draft, Store
@@ -35,6 +38,10 @@ class NewMessage(BaseModel):
 
 class Approval(BaseModel):
     draft_id: int
+
+
+class NewPullRequest(BaseModel):
+    issue: int | None = None
 
 
 def _sse(event: str, data: dict) -> str:
@@ -184,7 +191,12 @@ def _task_with_files(project_dir: Path, task: Task) -> dict:
 
 
 def create_app(
-    store: Store, run_turn: TurnRunner, project_dir: Path | None = None, panel_dir: Path | None = None
+    store: Store,
+    run_turn: TurnRunner,
+    project_dir: Path | None = None,
+    panel_dir: Path | None = None,
+    issue_source=github,  # anything with list_issues and get_issue
+    pr_opener=open_pull_request,
 ) -> FastAPI:
     app = FastAPI(title="specdesk")
     # one decision on a draft at a time, so that a draft is not written twice and two do not get one number
@@ -299,6 +311,39 @@ def create_app(
         except QueueError as error:
             raise HTTPException(404 if error.reason == "unknown-task" else 409, error.reason) from error
         return {"queued": number}
+
+    @app.post("/api/tasks/{number}/pr", status_code=201)
+    def open_task_pull_request(number: str, body: NewPullRequest) -> dict:
+        try:
+            return {"url": pr_opener(project(), number, body.issue)}
+        except PullRequestError as error:
+            if error.reason in ("unknown-task", "no-branch"):
+                raise HTTPException(404, error.reason) from error
+            if error.reason == "not-green":
+                raise HTTPException(409, error.reason) from error
+            raise HTTPException(502, str(error)) from error
+
+    @app.get("/api/issues")
+    def issues() -> dict:
+        try:
+            found = issue_source.list_issues(project())
+        except GithubError as error:
+            raise HTTPException(502, f"{error.reason}: {error.detail}") from error
+        return {"issues": [{"number": issue.number, "title": issue.title, "url": issue.url, "labels": issue.labels}
+                           for issue in found]}
+
+    @app.post("/api/issues/{number}/conversation", status_code=201)
+    def create_issue_conversation(number: str) -> dict:
+        folder = project()
+        # the length limit also keeps int() away from absurdly long input
+        if not re.fullmatch(r"[0-9]{1,18}", number) or int(number) == 0:
+            raise HTTPException(404, "unknown issue")
+        try:
+            issue = issue_source.get_issue(folder, int(number))
+        except GithubError as error:
+            raise HTTPException(502, f"{error.reason}: {error.detail}") from error
+        conversation_id = store.create_conversation(f"Issue #{issue.number}: {issue.title}")
+        return {"conversation_id": conversation_id, "draft": issue_prompt(issue)}
 
     @app.get("/api/agent")
     def agent() -> dict:

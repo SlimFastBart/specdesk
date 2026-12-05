@@ -205,6 +205,16 @@ async function loadDraft(id) {
   if (draft.status === "draft") showDraft(draft);
 }
 
+// #c=<id>&draft=<text> opens that conversation with the text in the box; sending is left to the user
+async function openFromHash() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const id = params.get("c");
+  const draft = params.get("draft");
+  if (!/^[0-9]+$/.test(id) || draft === null) return;
+  await openConversation(Number(id));
+  input.value = draft;
+}
+
 async function approveDraft() {
   showStatus("");
   const written = await getJson(fetch(`/api/conversations/${current}/draft/approve`, {
@@ -327,7 +337,7 @@ newButton.onclick = () => run(async () => {
   input.focus();
 });
 
-run(async () => {});
+run(openFromHash);
 </script>
 </body>
 </html>
