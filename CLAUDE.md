@@ -11,3 +11,4 @@ spec-forge. Read `docs/ROADMAP.md` for the current phase and `docs/DECISIONS.md`
 - Panel logic and components are tested with Vitest.
 - Panel tests never call a real server; they inject `fetch`.
 - Commit messages: short imperative subject, the reason in the body when it is not obvious.
+- When a phase or its gate is finished, update the owner's roadmap document (Claude Doc id 98051e6a-b5f2-4739-9018-80a8192d39cd, https://claude.ai/artifact/KmnGWhJGQEvUntCKAX8E2g): the phase row in the status table and what the real run confirmed. Read it first; change only what happened.
