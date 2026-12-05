@@ -52,3 +52,11 @@ with the first message, titled by its first 60 characters. A stream that ends wi
 `python -m specdesk` connects `Store` and `run_turn`; `main` takes the server function as a parameter, so tests replace uvicorn.
 Consequence: one tab cannot run two answers in parallel; a second tab still can. `--claude-cmd` is split with `shlex.split`,
 which treats a backslash as an escape, so Windows paths in it need forward slashes.
+
+## 9. The intake protocol is two tags in plain text
+Context: phase 1 must tell questions, a spec and plain talk apart in a streamed text answer.
+Decision: the model answers with a `<questions>` block (numbered lines, at most three are kept), a `<spec>` block, or plain
+text. Tags inside a Markdown code fence are examples. A complete spec wins over questions; a reply without a complete,
+non-empty block is chat. A block ends at its first closing tag outside a fence.
+Consequence: `parse_reply` never fails, so a badly formed answer shows up as chat. A spec that names `</spec>` outside a
+code fence, even in inline code, is cut off there. A question that continues on a second line loses that line.
