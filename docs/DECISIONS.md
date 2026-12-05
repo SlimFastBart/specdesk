@@ -284,3 +284,13 @@ lists open issues and views one. Every failure is a `GithubError` with reason `g
 An item without `url` is `bad-output` too, and a `null` body or labels counts as missing.
 Consequence: sign-in and repository detection are left to `gh`. The call has no timeout, so a `gh` that hangs blocks its
 caller.
+
+## 33. Pushing happens only in open_pull_request, at the owner's request
+Context: spec-forge leaves a task's branch in the project and never pushes it. A push publishes code and is hard to take
+back.
+Decision: `specdesk/pullrequest.py` is the only place in specdesk that pushes, and `open_pull_request` may be called only
+on the owner's explicit request, never as a side effect of a finished task, a poll or a start. It takes only a task with
+verdict `GREEN`, checks the task, the branch and `gh` before it pushes, and its only git commands are `rev-parse` and a
+plain `push` of `task/NNN`.
+Consequence: a green branch stays local until the owner asks. When `gh` fails after the push, the branch stays on
+`origin`; nothing is undone. The commands have no timeout, so a `git` or `gh` that hangs blocks its caller.
