@@ -139,6 +139,12 @@ def test_page_shows_the_project_context_line(html):
     assert "await refreshContext();" in function(html, "run")
 
 
+def test_page_links_to_the_panel(html):
+    # written in the markup itself, so no script has to insert it
+    assert len(re.findall(r'<a href="/panel/"[^>]*>Panel</a>', html.split("<script>")[0])) == 1
+    assert "innerHTML" not in html
+
+
 def test_start_script_passes_project_and_port():
     script = (Path(__file__).parents[1] / "scripts" / "start.ps1").read_text(encoding="utf-8")
     assert "[string]$Project = (Get-Location).Path" in script

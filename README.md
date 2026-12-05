@@ -25,6 +25,17 @@ On Windows, this starts the server for a project (defaults: the current director
 
 `specdesk.db` is created in, and `claude` runs in, the directory you call the script from.
 
+## Panel
+
+The task queue, agent state and usage in the browser. Build it once in `panel/`:
+
+    npm ci
+    npm run build
+
+The server then shows it at `/panel/` (http://127.0.0.1:8000/panel/); the chat page links to it. The server looks for
+`panel/dist` when it starts, so restart it after the first build. For development, run `npm run dev` in `panel/` next to
+the server on port 8000.
+
 ## Intake
 
 1. Type one sentence about what you want.

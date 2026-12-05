@@ -133,6 +133,16 @@ def test_main_writes_approved_specs_into_the_project(tmp_path, monkeypatch, opti
     assert (tmp_path / project / "Docs" / "Tasks" / "001-greet.md").is_file()
 
 
+def test_main_serves_the_panel_built_in_the_repository(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    passed = []
+    monkeypatch.setattr(start, "create_app", lambda *args, **options: passed.append(options))
+
+    assert start.main([], serve=lambda app, host, port: None) == 0
+
+    assert passed == [{"panel_dir": Path(__file__).resolve().parents[1] / "panel" / "dist"}]
+
+
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.5"])
 def test_main_warns_about_a_host_that_is_not_local(tmp_path, capsys, host):
     served = []

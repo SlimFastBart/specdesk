@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from specdesk.context import detect_test_command, next_task_number, project_summary
@@ -182,7 +183,9 @@ def _task_with_files(project_dir: Path, task: Task) -> dict:
     }
 
 
-def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = None) -> FastAPI:
+def create_app(
+    store: Store, run_turn: TurnRunner, project_dir: Path | None = None, panel_dir: Path | None = None
+) -> FastAPI:
     app = FastAPI(title="specdesk")
     # one decision on a draft at a time, so that a draft is not written twice and two do not get one number
     deciding = threading.Lock()
@@ -310,5 +313,8 @@ def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = No
         cost = store.total_cost()
         # only the intake chat records usage; total_cost_usd stays for the page
         return {**_latest_numbers(store), "total_cost_usd": cost, "chat_cost_usd": cost}
+
+    if panel_dir is not None and (panel_dir / "index.html").is_file():
+        app.mount("/panel", StaticFiles(directory=panel_dir, html=True))
 
     return app
