@@ -36,6 +36,8 @@ The server then shows it at `/panel/` (http://127.0.0.1:8000/panel/); the chat p
 `panel/dist` when it starts, so restart it after the first build. For development, run `npm run dev` in `panel/` next to
 the server on port 8000.
 
+The panel shows the task queue.
+
 ## Intake
 
 1. Type one sentence about what you want.
