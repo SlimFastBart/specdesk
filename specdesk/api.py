@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from specdesk.context import _specs, detect_test_command, project_summary
+from specdesk.context import detect_test_command, next_task_number, project_summary
 from specdesk.handling import handle_reply
 from specdesk.intake import INTAKE_PROMPT
 from specdesk.runner import ClaudeError
@@ -148,16 +148,11 @@ def _answer(
     yield _sse("done", {"session_id": session_id, "cost_usd": cost_usd})
 
 
-def _next_number(folder: Path) -> str:
-    matches = (re.match(r"([0-9]{3,})-", path.name) for path in folder.iterdir())
-    return f"{max((int(match[1]) for match in matches if match), default=0) + 1:03d}"
-
-
 def _write_spec(project_dir: Path, markdown: str) -> tuple[Path, str]:
     """Write a spec that passed the check under the next free task number; never overwrite a file."""
     folder = project_dir.resolve() / "Docs" / "Tasks"
     folder.mkdir(parents=True, exist_ok=True)
-    number = _next_number(folder)
+    number = next_task_number(project_dir)
     # the check guarantees that the first such match is the title line
     title = re.search(r"# Task [0-9]{3}:(.*)", markdown)
     slug = "-".join(re.findall(r"[^\W_]+", title[1].lower()))[:40].rstrip("-") or "task"
@@ -253,8 +248,7 @@ def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = No
         return {
             "project": project_dir.resolve().name,
             "test_command": detect_test_command(project_dir),
-            # the last line of the summary's specs, without building a summary that can be too long
-            "next_number": _specs(project_dir)[-1].removeprefix("Next number: "),
+            "next_number": next_task_number(project_dir),
         }
 
     @app.get("/api/usage")

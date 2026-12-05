@@ -154,3 +154,15 @@ servers from the user's settings are not loaded. `--allowedTools` and `--disallo
 Consequence: this replaces the note in entry 15 that tools outside the list are not blocked. The intake model cannot use
 any MCP server, a read-only one too. The installed `claude` must know both flags. The read tools are still not confined to
 the project directory by specdesk.
+
+## 19. The task list is read from spec-forge's files, and one function counts task numbers
+Context: phase 3 shows the queue of the connected project. Entry 17 left the page and the approval counting task numbers
+differently, and `api.py` using a private function of `context.py`.
+Decision: `specdesk/queue.py` reads specs, reports, `events.jsonl` and `agent_status.txt` on every call and writes
+nothing. Unreadable files count as empty, bytes that are not UTF-8 are replaced, and event lines that cannot be understood
+are skipped. The agent state comes from the last non-empty status line only; every line other than `RUNNING` or `DONE`,
+`idle` too, gives `unknown`. `context.next_task_number` counts spec files, not folders, and the summary, `GET /api/context`
+and approval all use it.
+Consequence: this replaces the notes in entry 17 about the private function and the differing numbers. A folder named
+like a spec no longer raises the number of an approval. When `Docs/Tasks` cannot be listed, the number is `001` instead of
+an error; an approval still never overwrites a file.

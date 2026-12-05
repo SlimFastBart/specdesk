@@ -221,7 +221,7 @@ def test_approve_refuses_what_must_not_be_written(client, runner, conversation, 
 
     existing = tmp_path / "Docs" / "Tasks" / "001-greet-the-user.md"
     existing.write_text("mine", encoding="utf-8")
-    monkeypatch.setattr(api, "_next_number", lambda folder: "001")  # as if the file appeared just now
+    monkeypatch.setattr(api, "next_task_number", lambda project_dir: "001")  # as if the file appeared just now
     assert approve(client, other, 3).status_code == 409
     assert existing.read_text(encoding="utf-8") == "mine"
     assert draft_of(client, other).json()["status"] == "draft"
