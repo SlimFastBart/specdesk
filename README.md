@@ -38,6 +38,23 @@ the server on port 8000.
 
 The panel shows the task queue.
 
+## Evaluating the intake prompt
+
+Run the cases with [evalkit](https://github.com/SlimFastBart/evalkit); every real run uses your `claude` account:
+
+    python -m evalkit run evals/intake.jsonl --model-cmd "python -m specdesk.evalmodel" --out runs
+
+Accept a run as the new baseline:
+
+    python -m specdesk.evalgate accept runs/<run>.json
+
+Check the baseline:
+
+    python -m specdesk.evalgate check
+
+`pytest` fails with the message of `check` when `specdesk/intake.py` changed `INTAKE_PROMPT` and the baseline did not
+follow.
+
 ## Intake
 
 1. Type one sentence about what you want.
