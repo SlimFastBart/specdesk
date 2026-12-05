@@ -1,4 +1,18 @@
-from specdesk.intake import INTAKE_PROMPT, Chat, Questions, SpecDraft, parse_reply
+from specdesk.intake import BLOCKED_TOOLS, INTAKE_PROMPT, READ_ONLY_TOOLS, Chat, Questions, SpecDraft, parse_reply
+
+
+def test_prompt_tells_the_model_to_read_the_project_and_never_change_it():
+    prompt = " ".join(INTAKE_PROMPT.split()).lower()
+    for words in (
+        "read-only tools", "before you ask anything that the code can answer",
+        "real file paths", "scope", "do not touch", "(new)", "after the path", "do not exist yet",
+        "never change files",
+    ):
+        assert words in prompt, words
+
+
+def test_no_tool_is_both_read_only_and_blocked():
+    assert not set(READ_ONLY_TOOLS) & set(BLOCKED_TOOLS)
 
 
 def test_questions_are_the_numbered_lines_and_at_most_three():
