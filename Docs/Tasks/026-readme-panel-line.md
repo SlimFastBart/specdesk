@@ -7,7 +7,7 @@ Gate check of phase 3: a trivial task queued from the panel. Tasks 001 to 025 ex
 
 ## Scope
 - `README.md`: add the sentence `The panel shows the task queue.` as its own line at the end of the Panel section
-- `docs/DECISIONS.md`: no entry needed for this wording change
+- `tests/test_package.py`: one new test
 
 ## Do not touch
 - everything else
