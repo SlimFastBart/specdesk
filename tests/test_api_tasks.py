@@ -1,0 +1,129 @@
+"""The task list and the agent state at GET /api/tasks, GET /api/tasks/{number} and GET /api/agent."""
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from specdesk import api
+from specdesk.store import Store
+
+SPEC = "# Task 002: search\n\nStatus: todo   Depends on: 001   Model: sonnet   Turns: 30\n\n## Goal\nFind notes.\n"
+
+
+@pytest.fixture
+def project(tmp_path):
+    folder = tmp_path / "notes"
+    tasks = folder / "Docs" / "Tasks"
+    tasks.mkdir(parents=True)
+    (folder / "Docs" / "Reports").mkdir()
+    (folder / ".spec-forge").mkdir()
+    # written out of order
+    (tasks / "010-export.md").write_text("# Task 010: export\n", encoding="utf-8")
+    (tasks / "002-search.md").write_text(SPEC, encoding="utf-8", newline="\n")
+    return folder
+
+
+def client_for(project_dir):
+    # no route here reaches the model
+    return TestClient(api.create_app(Store(":memory:"), None, project_dir))
+
+
+SEARCH = {
+    "number": "002",
+    "slug": "search",
+    "title": "search",
+    "status": "todo",
+    "model": "sonnet",
+    "turns": 30,
+    "depends_on": "001",
+    "verdict": None,
+    "started": None,
+    "finished": None,
+}
+
+
+def test_the_task_list_has_every_field_in_number_order(project):
+    with client_for(project) as client:
+        response = client.get("/api/tasks")
+    assert response.status_code == 200
+    export = {
+        **SEARCH,
+        "number": "010",
+        "slug": "export",
+        "title": "export",
+        "status": "",
+        "model": "",
+        "turns": None,
+        "depends_on": "",
+    }
+    assert response.json() == {"tasks": [SEARCH, export]}
+
+
+@pytest.mark.parametrize("folder", [None, "missing"])
+@pytest.mark.parametrize("route", ["/api/tasks", "/api/tasks/002", "/api/agent"])
+def test_without_a_project_folder_the_routes_are_not_found(tmp_path, folder, route):
+    with client_for(folder and tmp_path / folder) as client:
+        response = client.get(route)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "no project folder"}
+
+
+def test_one_task_comes_with_its_spec_and_report(project):
+    with client_for(project) as client:
+        without = client.get("/api/tasks/002")
+        (project / "Docs" / "Reports" / "002.md").write_text("Verdict: GREEN\n", encoding="utf-8", newline="\n")
+        with_report = client.get("/api/tasks/002")
+    assert without.status_code == 200
+    assert without.json() == {**SEARCH, "spec": SPEC, "report": None}
+    assert with_report.json() == {**SEARCH, "verdict": "GREEN", "spec": SPEC, "report": "Verdict: GREEN\n"}
+
+
+def test_an_unknown_number_is_not_found(project):
+    with client_for(project) as client:
+        response = client.get("/api/tasks/003")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "unknown task"}
+
+
+# slashes and dots are percent-encoded, or the client would resolve them before sending
+@pytest.mark.parametrize(
+    "number", ["..%2Fx", "001%2F..%2F..%2Fx", "..%5Cx", "001%5C..%5C..%5Cx", "%2E%2E", "2", "0002", "abc"]
+)
+def test_a_number_that_is_not_three_digits_reads_nothing(project, monkeypatch, number):
+    (project / "x").write_text("secret", encoding="utf-8")
+    (project / "Docs" / "x.md").write_text("secret", encoding="utf-8")
+    read = []
+    original = Path.read_text
+
+    def recording(path, *args, **kwargs):
+        read.append(path)
+        return original(path, *args, **kwargs)
+
+    with client_for(project) as client:
+        monkeypatch.setattr(Path, "read_text", recording)
+        response = client.get(f"/api/tasks/{number}")
+    assert response.status_code == 404
+    assert "secret" not in response.text
+    assert read == []
+
+
+def test_the_agent_state_has_every_field(project):
+    status = project / ".spec-forge" / "agent_status.txt"
+    with client_for(project) as client:
+        unknown = client.get("/api/agent")
+        status.write_text("12:00 RUNNING 002\n", encoding="utf-8")
+        running = client.get("/api/agent")
+    assert unknown.status_code == 200
+    assert unknown.json() == {"state": "unknown", "job": None, "time": None, "outcome": None}
+    assert running.json() == {"state": "running", "job": "002", "time": "12:00", "outcome": None}
+
+
+def test_bytes_that_are_not_utf8_are_replaced(project):
+    (project / "Docs" / "Tasks" / "002-search.md").write_bytes(b"# Task 002: caf\xe9\n")
+    (project / "Docs" / "Reports" / "002.md").write_bytes(b"bad \xff byte\n")
+    with client_for(project) as client:
+        response = client.get("/api/tasks/002")
+    assert response.status_code == 200
+    assert response.json()["spec"].splitlines() == ["# Task 002: caf�"]
+    assert response.json()["report"].splitlines() == ["bad � byte"]

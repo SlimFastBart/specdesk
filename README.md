@@ -37,3 +37,11 @@ On Windows, this starts the server for a project (defaults: the current director
 Every turn sends the model a summary of the `--project` folder: its layout, test command, specs with the next number,
 and the first lines of its `CLAUDE.md`. It is built anew each turn, so new files show up. The page shows the project
 name, the test command and the next spec number above the message box.
+
+## Routes
+
+The queue of the `--project` folder as JSON; each answers 404 without a project folder.
+
+- `GET /api/tasks`: every task in `Docs/Tasks`, in number order
+- `GET /api/tasks/{number}`: one task (three-digit number) with the text of its spec and report
+- `GET /api/agent`: what spec-forge's agent is doing

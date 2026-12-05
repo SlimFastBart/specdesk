@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from specdesk.context import detect_test_command, next_task_number, project_summary
 from specdesk.handling import handle_reply
 from specdesk.intake import INTAKE_PROMPT
+from specdesk.queue import Task, agent_state, list_tasks
 from specdesk.runner import ClaudeError
 from specdesk.store import ConversationInfo, Draft, Store
 from specdesk.stream import StreamEvent
@@ -163,6 +164,24 @@ def _write_spec(project_dir: Path, markdown: str) -> tuple[Path, str]:
     return path, number
 
 
+def _file_text(path: Path) -> str | None:
+    """The text of a file with bad bytes replaced, or None when it is missing or cannot be read."""
+    try:
+        return path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return None
+
+
+def _task_with_files(project_dir: Path, task: Task) -> dict:
+    """A task with the text of its spec and of its report."""
+    docs = project_dir / "Docs"
+    return {
+        **asdict(task),
+        "spec": _file_text(docs / "Tasks" / f"{task.number}-{task.slug}.md") or "",
+        "report": _file_text(docs / "Reports" / f"{task.number}.md"),
+    }
+
+
 def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="specdesk")
     # one decision on a draft at a time, so that a draft is not written twice and two do not get one number
@@ -180,6 +199,11 @@ def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = No
         if draft is None:
             raise HTTPException(404, "this conversation has no draft")
         return draft
+
+    def project() -> Path:
+        if project_dir is None or not project_dir.is_dir():
+            raise HTTPException(404, "no project folder")
+        return project_dir
 
     @app.get("/")
     def page() -> FileResponse:
@@ -250,6 +274,24 @@ def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = No
             "test_command": detect_test_command(project_dir),
             "next_number": next_task_number(project_dir),
         }
+
+    @app.get("/api/tasks")
+    def tasks() -> dict:
+        return {"tasks": [asdict(task) for task in list_tasks(project())]}
+
+    @app.get("/api/tasks/{number}")
+    def read_task(number: str) -> dict:
+        folder = project()
+        # only a number that matches is looked up, and the paths are built from the task found, not from the input
+        if re.fullmatch(r"[0-9]{3}", number):
+            for task in list_tasks(folder):
+                if task.number == number:
+                    return _task_with_files(folder, task)
+        raise HTTPException(404, "unknown task")
+
+    @app.get("/api/agent")
+    def agent() -> dict:
+        return asdict(agent_state(project()))
 
     @app.get("/api/usage")
     def usage() -> dict:
