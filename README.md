@@ -14,3 +14,7 @@ Single-user and local by design: it runs on your machine and uses your own signe
     uv run python -m specdesk          # http://127.0.0.1:8000
 
 Needs `uv` and a signed-in `claude`.
+
+Options: `--host`, `--port`, `--db` (SQLite file, default `specdesk.db`), `--claude-cmd` (default `claude`) and
+`--cwd` (directory `claude` runs in). `--claude-cmd` is split like a POSIX shell line, so on Windows write paths in it
+with forward slashes.

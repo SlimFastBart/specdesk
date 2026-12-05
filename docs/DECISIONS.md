@@ -44,3 +44,11 @@ saves no assistant message. Usage rows are written when the turn ends, however i
 a turn with a cost but no usage event repeats the latest known windows.
 Consequence: a failed turn leaves a user message without an answer, and the next message resumes the last successful session.
 A turn that fails before its `result` event adds no cost, because the cost is only known from that event.
+
+## 8. The page does one thing at a time; the start command is the only wiring
+Context: phase 0 needs a usable page and a way to start it; two turns at once in one conversation would resume the same session.
+Decision: while the page sends or loads, it disables sending, switching and starting conversations. A conversation is created
+with the first message, titled by its first 60 characters. A stream that ends without `done` or `error` is shown as an error.
+`python -m specdesk` connects `Store` and `run_turn`; `main` takes the server function as a parameter, so tests replace uvicorn.
+Consequence: one tab cannot run two answers in parallel; a second tab still can. `--claude-cmd` is split with `shlex.split`,
+which treats a backslash as an escape, so Windows paths in it need forward slashes.
