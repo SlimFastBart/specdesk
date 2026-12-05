@@ -94,7 +94,13 @@ def test_started_and_finished_are_the_last_events_of_the_job(tmp_path):
     [
         ("T1 RUNNING 015\n", AgentState("running", "015", "T1", None)),
         ("T1 RUNNING 015\nT2 DONE 015 green (exit 0)\n\n  \n", AgentState("idle", "015", "T2", "green")),
-        ("T2 DONE 015 green (exit 0)\nT3 idle\n", UNKNOWN),
+        ("T2 DONE 015 green (exit 0)\nT3 idle\n", AgentState("idle", None, "T3", None)),
+        ("2026-12-05T14:21:37 idle\n", AgentState("idle", None, "2026-12-05T14:21:37", None)),
+        ("T3 idle waiting for jobs\n", AgentState("idle", None, "T3", None)),
+        ("T3 paused\n", UNKNOWN),
+        ("T3 limit\n", UNKNOWN),
+        ("T3 idleness\n", UNKNOWN),
+        ("idle\n", UNKNOWN),
         ("T1 RUNNING\n", UNKNOWN),
         ("T1 DONE 015\n", UNKNOWN),
         ("RUNNING 015\n", UNKNOWN),
@@ -149,12 +155,21 @@ def refusal(project_dir: Path, number: str) -> str:
 def test_queuing_writes_an_empty_run_file_and_creates_the_inbox(tmp_path):
     for number in ("001", "002"):
         write(tmp_path, f"Docs/Tasks/{number}-a.md", f"# Task {number}: a\n\nStatus: todo\n")
-    inbox = tmp_path / "Docs" / "Tasks" / "inbox"
+    inbox = tmp_path / ".spec-forge" / "inbox"
 
-    for number in ("001", "002"):  # the second time the inbox is already there
+    for number in ("001", "002"):  # the first time .spec-forge is missing too, the second time the inbox is there
         path = queue_task(tmp_path, number)
         assert path == inbox / f"{number}.run"
         assert path.read_bytes() == b""
+    assert not (tmp_path / "Docs" / "Tasks" / "inbox").exists()
+
+
+def test_only_a_run_file_in_the_watched_folder_counts_as_queued(tmp_path):
+    write(tmp_path, "Docs/Tasks/002-a.md", "# Task 002: a\n\nStatus: todo\n")
+    write(tmp_path, "Docs/Tasks/inbox/002.run")
+
+    assert queue_task(tmp_path, "002") == tmp_path / ".spec-forge" / "inbox" / "002.run"
+    assert refusal(tmp_path, "002") == "already-queued"
 
 
 @pytest.mark.parametrize(
@@ -171,7 +186,7 @@ def test_a_task_that_cannot_be_queued_gives_its_reason(tmp_path, status, run_fil
     if status is not None:
         write(tmp_path, "Docs/Tasks/002-a.md", f"# Task 002: a\n\nStatus: {status}\n")
     if run_file:
-        write(tmp_path, "Docs/Tasks/inbox/002.run")
+        write(tmp_path, ".spec-forge/inbox/002.run")
     if agent:
         write(tmp_path, ".spec-forge/agent_status.txt", agent)
     before = files_under(tmp_path)

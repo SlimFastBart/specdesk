@@ -13,7 +13,7 @@ _TITLE = re.compile(r"# Task [0-9]{3,}:(.*)")
 _HEADER = re.compile(r"(?:Status|Depends on|Model|Turns):")
 _FIELD = re.compile(r"(Status|Depends on|Model|Turns):")
 _VERDICT = re.compile(r"^Verdict:[ \t]*([A-Z]+(?:-[A-Z]+)*)(?![\w-])", re.MULTILINE)
-_AGENT_LINE = re.compile(r"(\S+)\s+(?:RUNNING\s+([0-9]{3,})|DONE\s+([0-9]{3,})\s+([\w-]+)(?:\s.*)?)")
+_AGENT_LINE = re.compile(r"(\S+)\s+(?:RUNNING\s+([0-9]{3,})|DONE\s+([0-9]{3,})\s+([\w-]+)(?:\s.*)?|idle(?:\s.*)?)")
 
 
 @dataclass(frozen=True)
@@ -170,7 +170,7 @@ def list_tasks(project_dir: Path) -> list[Task]:
 
 
 def agent_state(project_dir: Path) -> AgentState:
-    """What the last line of the agent's status file says; unknown when it says neither running nor done."""
+    """What the last line of the agent's status file says; unknown when it says none of running, done and idle."""
     lines = _read(project_dir / ".spec-forge" / "agent_status.txt").strip().split("\n")
     match = _AGENT_LINE.fullmatch(lines[-1].strip())
     if match is None:
@@ -188,12 +188,12 @@ def queue_task(project_dir: Path, number: str) -> Path:
         raise QueueError("unknown-task")
     if task.status.lower() != "todo":
         raise QueueError("not-todo")
-    path = project_dir / "Docs" / "Tasks" / "inbox" / f"{task.number}.run"
+    path = project_dir / ".spec-forge" / "inbox" / f"{task.number}.run"
     if path.exists():
         raise QueueError("already-queued")
     if agent_state(project_dir).state == "running":
         raise QueueError("agent-busy")
-    path.parent.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
         path.open("x").close()
     except FileExistsError as error:
