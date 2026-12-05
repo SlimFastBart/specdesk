@@ -134,7 +134,8 @@ def test_queuing_a_task_is_accepted(project):
         response = client.post("/api/tasks/002/run")
     assert response.status_code == 202
     assert response.json() == {"queued": "002"}
-    assert (project / "Docs" / "Tasks" / "inbox" / "002.run").is_file()
+    assert (project / ".spec-forge" / "inbox" / "002.run").is_file()
+    assert not (project / "Docs" / "Tasks" / "inbox").exists()
 
 
 @pytest.mark.parametrize(
@@ -153,7 +154,7 @@ def test_a_refused_task_gives_its_status_and_reason(project, number, agent, stat
         response = client.post(f"/api/tasks/{number}/run")
     assert response.status_code == status
     assert response.json() == {"detail": reason}
-    assert not (project / "Docs" / "Tasks" / "inbox").exists()
+    assert not (project / ".spec-forge" / "inbox").exists()
 
 
 @pytest.mark.parametrize("folder", [None, "missing"])

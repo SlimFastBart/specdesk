@@ -258,3 +258,14 @@ Decision: `create_app` takes `panel_dir` and mounts it at `/panel` as static fil
 directory. The chat page always links to `/panel/`.
 Consequence: without a build the app starts as before and the link answers 404. The check runs once at start, so a first
 build needs a restart. An installation without the repository around the package has no panel.
+
+## 30. The run file goes where the watcher looks, and a bare idle line is idle
+Context: the gate check of phase 3 found two faults. Decision 21 named the wrong folder, `Docs/Tasks/inbox`: the
+spec-forge watcher takes jobs from `.spec-forge/inbox/NNN.run` inside the project, so a queued job was never picked up.
+The cause: the folder of another agent was assumed instead of read from spec-forge. A watcher with nothing to do writes
+`<time> idle`, which entry 19 mapped to `unknown`.
+Decision: `queue.queue_task` writes `.spec-forge/inbox/NNN.run`, creating the folders, and only a file there counts as
+`already-queued`. A last status line of a time and `idle`, with or without further words, is state `idle` without job and
+outcome.
+Consequence: this replaces the folder in entry 21 and the note about `idle` in entry 19. Run files left in
+`Docs/Tasks/inbox` are neither moved nor removed; such a task has to be queued again.
