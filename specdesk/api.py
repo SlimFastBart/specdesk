@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import subprocess
 import threading
 from collections.abc import Callable, Generator, Iterator
 from dataclasses import asdict
@@ -19,7 +20,7 @@ from specdesk.github import GithubError, issue_prompt
 from specdesk.handling import handle_reply
 from specdesk.intake import INTAKE_PROMPT
 from specdesk.pullrequest import PullRequestError, open_pull_request
-from specdesk.queue import QueueError, Task, agent_state, job_history, list_tasks, queue_task
+from specdesk.queue import QueueError, Task, agent_state, job_history, list_tasks, queue_task, report_text
 from specdesk.runner import ClaudeError
 from specdesk.store import ConversationInfo, Draft, Store
 from specdesk.stream import StreamEvent
@@ -182,11 +183,10 @@ def _file_text(path: Path) -> str | None:
 
 def _task_with_files(project_dir: Path, task: Task) -> dict:
     """A task with the text of its spec and of its report."""
-    docs = project_dir / "Docs"
     return {
         **asdict(task),
-        "spec": _file_text(docs / "Tasks" / f"{task.number}-{task.slug}.md") or "",
-        "report": _file_text(docs / "Reports" / f"{task.number}.md"),
+        "spec": _file_text(project_dir / "Docs" / "Tasks" / f"{task.number}-{task.slug}.md") or "",
+        "report": report_text(project_dir, task.number, subprocess.run),
     }
 
 

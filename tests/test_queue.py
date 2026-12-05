@@ -2,14 +2,42 @@
 
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from specdesk.context import next_task_number
-from specdesk.queue import AgentState, JobRun, QueueError, Task, agent_state, job_history, list_tasks, queue_task
+from specdesk.queue import (AgentState, JobRun, QueueError, Task, agent_state, job_history, list_tasks, queue_task,
+                            report_text)
 
 UNKNOWN = AgentState("unknown", None, None, None)
+
+
+class FakeGit:
+    """Answers `git show` from `branches` (task number -> report text); any other task has no branch."""
+
+    def __init__(self):
+        self.branches = {}
+        self.calls = []
+
+    def __call__(self, args, **kwargs):
+        self.calls.append((args, kwargs))
+        number = args[2].split(":")[0].removeprefix("task/")
+        if number in self.branches:
+            return subprocess.CompletedProcess(args, 0, self.branches[number], "")
+        return subprocess.CompletedProcess(args, 128, "", "fatal: invalid object name")
+
+
+@pytest.fixture(autouse=True)
+def git(monkeypatch):
+    fake = FakeGit()
+    monkeypatch.setattr(subprocess, "run", fake)
+    return fake
+
+
+def show(number: str) -> list[str]:
+    return ["git", "show", f"task/{number}:Docs/Reports/{number}.md"]
 
 
 def write(root: Path, name: str, content: str | bytes = "") -> Path:
@@ -64,6 +92,53 @@ def test_the_verdict_comes_from_the_report(tmp_path):
     write(tmp_path, "Docs/Reports/003.md", "no line here\nthe Verdict: RED is quoted\n")
 
     assert [task.verdict for task in list_tasks(tmp_path)] == ["GREEN", "NEEDS-EYES", None, None]
+
+
+def test_the_report_in_the_working_tree_is_read_without_git(tmp_path, git):
+    write(tmp_path, "Docs/Reports/001.md", "﻿Verdict: GREEN\n")
+    git.branches["001"] = "Verdict: RED\n"
+
+    assert report_text(tmp_path, "001", git) == "Verdict: GREEN\n"
+    assert git.calls == []
+
+
+def test_a_missing_report_is_shown_from_the_task_branch(tmp_path, git):
+    git.branches["001"] = "﻿Verdict: GREEN\n"
+
+    assert report_text(tmp_path, "001", git) == "Verdict: GREEN\n"
+    [(args, kwargs)] = git.calls
+    assert args == show("001")
+    assert kwargs["cwd"] == tmp_path
+    assert (kwargs["encoding"], kwargs["errors"]) == ("utf-8", "replace")
+    assert not kwargs.get("shell")
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        (128, "", "fatal: invalid object name"),  # no branch
+        (128, "", "fatal: path does not exist"),  # no file on it
+        (1, "partial", ""),
+        FileNotFoundError("git"),
+        subprocess.SubprocessError("broken"),
+    ],
+)
+def test_without_a_report_anywhere_the_text_is_none(tmp_path, result):
+    def run(args, **kwargs):
+        if isinstance(result, Exception):
+            raise result
+        return subprocess.CompletedProcess(args, *result)
+
+    assert report_text(tmp_path, "001", run) is None
+
+
+def test_the_verdict_of_a_report_only_on_the_branch_is_listed(tmp_path, git):
+    for number in ("001", "002"):
+        write(tmp_path, f"Docs/Tasks/{number}-a.md")
+    git.branches["001"] = "# Report\n\nVerdict: GREEN\n"
+
+    assert [task.verdict for task in list_tasks(tmp_path)] == ["GREEN", None]
+    assert [args for args, _ in git.calls] == [show("001"), show("002")]
 
 
 def test_started_and_finished_are_the_last_events_of_the_job(tmp_path):

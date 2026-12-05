@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from specdesk.queue import list_tasks
+from specdesk.queue import Task, list_tasks, report_text
 
 
 class PullRequestError(Exception):
@@ -23,7 +23,7 @@ def open_pull_request(project_dir: Path, number: str, issue: int | None = None, 
     """Push task/NNN to origin, open a pull request for it and return its URL; or raise PullRequestError."""
     task = None
     if re.fullmatch(r"[0-9]{3}", number):
-        task = next((task for task in list_tasks(project_dir) if task.number == number), None)
+        task = next((task for task in list_tasks(project_dir, run) if task.number == number), None)
     if task is None:
         raise PullRequestError("unknown-task")
     if task.verdict != "GREEN":
@@ -34,7 +34,7 @@ def open_pull_request(project_dir: Path, number: str, issue: int | None = None, 
     if gh is None:
         raise PullRequestError("gh-missing")
     base = _base_branch(project_dir)
-    body = _body(project_dir, number, issue)
+    body = _body(project_dir, task, issue, run)
     _command(["git", "push", "-u", "origin", branch], "push-failed", project_dir, run)
     stdout = _command([gh, "pr", "create", "--base", base, "--head", branch, "--title",
                        f"Task {number}: {task.title}", "--body-file", "-"], "pr-failed", project_dir, run, body)
@@ -65,11 +65,21 @@ def _base_branch(project_dir: Path) -> str:
     return base if isinstance(base, str) and base else "main"
 
 
-def _body(project_dir: Path, number: str, issue: int | None) -> str:
+def _spec_issue(project_dir: Path, task: Task) -> str | None:
+    """The number of the first "GitHub issue #N" in the task's spec."""
+    path = project_dir / "Docs" / "Tasks" / f"{task.number}-{task.slug}.md"
     try:
-        report = (project_dir / "Docs" / "Reports" / f"{number}.md").read_text(encoding="utf-8-sig", errors="replace")
+        spec = path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
-        report = ""
+        return None
+    match = re.search(r"GitHub issue #(\d+)", spec, re.IGNORECASE)
+    return match[1] if match else None
+
+
+def _body(project_dir: Path, task: Task, issue: int | None, run) -> str:
+    report = report_text(project_dir, task.number, run) or ""
+    if issue is None:
+        issue = _spec_issue(project_dir, task)
     found = (re.search(pattern, report, re.MULTILINE) for pattern in (r"^#{1,6} .*", r"^Verdict:.*"))
     lines = [match[0].rstrip() for match in found if match]
     lines.append("Opened from specdesk.")

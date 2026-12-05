@@ -54,6 +54,7 @@ name, the test command and the next spec number above the message box.
 ## Routes
 
 The queue of the `--project` folder as JSON; each answers 404 without a project folder.
+A report that is not in the working tree is also read from the task's branch `task/NNN`.
 
 - `GET /api/tasks`: every task in `Docs/Tasks`, in number order
 - `GET /api/tasks/{number}`: one task (three-digit number) with the text of its spec and report
