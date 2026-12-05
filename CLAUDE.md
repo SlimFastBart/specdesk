@@ -8,4 +8,6 @@ spec-forge. Read `docs/ROADMAP.md` for the current phase and `docs/DECISIONS.md`
 - Keep one file-based source of truth: conversations and usage in SQLite, the queue in spec-forge's inbox files.
 - Never call the Anthropic API. The model is reached only through the `claude` command line tool.
 - Tests never call a real model; they use a fake `claude` script or an injected runner.
+- Panel logic and components are tested with Vitest.
+- Panel tests never call a real server; they inject `fetch`.
 - Commit messages: short imperative subject, the reason in the body when it is not obvious.
