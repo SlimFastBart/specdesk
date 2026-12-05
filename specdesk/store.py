@@ -1,7 +1,9 @@
-"""Keep conversations, messages and usage snapshots in a SQLite file."""
+"""Keep conversations, messages, spec drafts and usage snapshots in a SQLite file."""
 
+import json
 import sqlite3
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,7 +30,18 @@ CREATE TABLE IF NOT EXISTS usage (
     cost_usd REAL NOT NULL,
     recorded TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS drafts (
+    id INTEGER PRIMARY KEY,
+    conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+    markdown TEXT NOT NULL,
+    problems TEXT NOT NULL,
+    status TEXT NOT NULL,
+    path TEXT,
+    created TEXT NOT NULL
+);
 """
+
+DRAFT_STATUSES = ("draft", "approved", "rejected")
 
 
 @dataclass(frozen=True)
@@ -53,6 +66,16 @@ class UsageInfo:
     seven_day: float | None
     resets_at: int | None
     recorded: str
+
+
+@dataclass(frozen=True)
+class Draft:
+    id: int
+    markdown: str
+    problems: tuple[str, ...]
+    status: str
+    path: str | None
+    created: str
 
 
 def _now() -> str:
@@ -111,6 +134,37 @@ class Store:
             "LEFT JOIN messages m ON m.conversation_id = c.id GROUP BY c.id ORDER BY c.id DESC"
         )
         return [ConversationInfo(id, title or f"Conversation {id}", created, count) for id, title, created, count in rows]
+
+    def save_draft(self, conversation_id: int, markdown: str, problems: Sequence[str]) -> int:
+        # inserts nothing when the conversation does not exist
+        with self._lock, self._db:
+            cursor = self._db.execute(
+                "INSERT INTO drafts (conversation_id, markdown, problems, status, created) "
+                "SELECT id, ?, ?, 'draft', ? FROM conversations WHERE id = ?",
+                (markdown, json.dumps(list(problems)), _now(), conversation_id),
+            )
+        if cursor.rowcount == 0:
+            raise KeyError(conversation_id)
+        return cursor.lastrowid
+
+    def draft(self, conversation_id: int) -> Draft | None:
+        rows = self._select(
+            "SELECT id, markdown, problems, status, path, created FROM drafts "
+            "WHERE conversation_id = ? ORDER BY id DESC LIMIT 1",
+            (conversation_id,),
+        )
+        if not rows:
+            return None
+        id, markdown, problems, status, path, created = rows[0]
+        return Draft(id, markdown, tuple(json.loads(problems)), status, path, created)
+
+    def set_draft_status(self, draft_id: int, status: str, path: str | None = None) -> None:
+        if status not in DRAFT_STATUSES:
+            raise ValueError(f"unknown status: {status}")
+        with self._lock, self._db:
+            cursor = self._db.execute("UPDATE drafts SET status = ?, path = ? WHERE id = ?", (status, path, draft_id))
+        if cursor.rowcount == 0:
+            raise KeyError(draft_id)
 
     def record_usage(
         self, five_hour: float | None, seven_day: float | None, resets_at: int | None, cost_usd: float

@@ -68,3 +68,12 @@ and `placeholder`. A placeholder is `TODO` or `TBD` in capitals, `<...>`, or ang
 comparisons pass. `placeholder` is one problem that lists what was found. Without a `Status:` line, `header`, `turns` and
 `model` are all reported; `criteria` is not reported for a missing or empty section.
 Consequence: a placeholder left inside backticks is not caught, and an HTML tag such as `<br>` outside backticks is flagged.
+
+## 11. A flawed spec is repaired once, and the draft is never lost
+Context: a spec from the model can fail the check; asking again costs tokens and may not help.
+Decision: `handle_reply` calls `repair` once, with every problem message. A repaired spec replaces the original, with
+whatever problems it still has. When `repair` raises (the error is logged) or answers without a spec, the original is saved
+with its problems. Every spec reply makes a new draft row; older drafts, approved ones too, stay. `save_draft`, like
+`add_message`, raises `KeyError` for an unknown conversation. A chat outcome carries no text; the caller already has it.
+Consequence: a saved draft can have problems, so whoever approves it must check them. A repair that makes a spec worse
+still replaces the original.
