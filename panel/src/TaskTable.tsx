@@ -6,6 +6,7 @@ interface Props {
   runs: JobRun[]; // the latest start first, as the server sends them
   agentBusy: boolean;
   onRun: (number: string) => void;
+  onPullRequest: (number: string) => void;
 }
 
 function Chip({ value }: { value: string | null }) {
@@ -13,7 +14,7 @@ function Chip({ value }: { value: string | null }) {
   return <span className={`chip chip-${value.toLowerCase().replaceAll(" ", "-")}`}>{value}</span>;
 }
 
-export function TaskTable({ tasks, runs, agentBusy, onRun }: Props) {
+export function TaskTable({ tasks, runs, agentBusy, onRun, onPullRequest }: Props) {
   if (tasks.length === 0) return <p>No tasks yet</p>;
   return (
     <table className="tasks">
@@ -24,6 +25,7 @@ export function TaskTable({ tasks, runs, agentBusy, onRun }: Props) {
           <th>Status</th>
           <th>Verdict</th>
           <th>Duration</th>
+          <th />
           <th />
         </tr>
       </thead>
@@ -43,6 +45,13 @@ export function TaskTable({ tasks, runs, agentBusy, onRun }: Props) {
               {task.status.toLowerCase() === "todo" && task.verdict === null && (
                 <button type="button" disabled={agentBusy} onClick={() => onRun(task.number)}>
                   Run
+                </button>
+              )}
+            </td>
+            <td>
+              {task.verdict === "GREEN" && (
+                <button type="button" disabled={agentBusy} onClick={() => onPullRequest(task.number)}>
+                  Pull request
                 </button>
               )}
             </td>

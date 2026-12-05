@@ -24,7 +24,7 @@ function run(job: string, seconds: number | null): JobRun {
 }
 
 function table(props: Partial<Parameters<typeof TaskTable>[0]>) {
-  return <TaskTable tasks={[]} runs={[]} agentBusy={false} onRun={() => {}} {...props} />;
+  return <TaskTable tasks={[]} runs={[]} agentBusy={false} onRun={() => {}} onPullRequest={() => {}} {...props} />;
 }
 
 /** The text of the first five cells of each body row. */
@@ -104,7 +104,29 @@ test("a todo row with a verdict shows its chips and an empty action cell", () =>
   expect(rows(container)).toEqual([["001", "A task", "todo", "GREEN", "-"]]);
   expect(screen.getByText("todo").className).toBe("chip chip-todo");
   expect(screen.getByText("GREEN").className).toBe("chip chip-green");
-  expect(container.querySelector("tbody td:last-child")?.innerHTML).toBe("");
+  expect(container.querySelector("tbody td:nth-child(6)")?.innerHTML).toBe("");
+});
+
+test("only a GREEN row has a Pull request button, disabled while the agent is busy, that calls onPullRequest once", () => {
+  const tasks = [
+    task({ number: "001", verdict: null }),
+    task({ number: "002", status: "done", verdict: "GREEN" }),
+    task({ number: "003", verdict: "NEEDS-EYES" }),
+    task({ number: "004", verdict: "RED" }),
+  ];
+  const onPullRequest = vi.fn();
+  const { rerender } = render(table({ tasks, onPullRequest, agentBusy: true }));
+
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Pull request" });
+  expect(button.closest("tr")?.querySelector("td")?.textContent).toBe("002");
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(onPullRequest).not.toHaveBeenCalled();
+
+  rerender(table({ tasks, onPullRequest, agentBusy: false }));
+  expect(button.disabled).toBe(false);
+  fireEvent.click(button);
+  expect(onPullRequest.mock.calls).toEqual([["002"]]);
 });
 
 test("no tasks renders No tasks yet", () => {
