@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "run_id": "20261205-185517-python",
+  "model": "python",
+  "started": "2026-12-05T18:55:17",
+  "results": [
+    {
+      "case_id": "spec-en-version-flag",
+      "attempt": 1,
+      "output": "<spec>\n# Task 039: add a --version flag to specdesk\n\nStatus: todo   Depends on: none   Model: sonnet   Turns: 60\n\n## Goal\n`python -m specdesk --version` prints the version of specdesk and exits with code 0 without starting the server.\n\nThe version comes from `[project].version` in `pyproject.toml` (currently `0.1.0`), so it is written in only one place. Read it with the standard library `tomllib`, resolving the file from the package location (as `PANEL_DIR` is resolved in `specdesk/__main__.py`), not from the current directory. Do not use `importlib.metadata`: it depends on installed package metadata, which may be missing or stale when specdesk runs from a checkout. The output is one line, `specdesk <version>`, on stdout. Use argparse's `action=\"version\"`.\n\nKnown limit: this assumes specdesk runs from a repository checkout, where `pyproject.toml` is next to the package directory.\n\n## Scope\n- `specdesk/__main__.py`: add the `--version` option\n- `tests/test_main.py`: add the tests below\n- `docs/DECISIONS.md`: add an entry (context, decision, consequence) for the new flag, the source of the version and the checkout limit\n\n## Do not touch\n- `pyproject.toml`\n- `specdesk/__init__.py`\n- `specdesk/api.py`\n- `panel/`\n- `scripts/`\n- The behaviour and defaults of the existing options in `specdesk/__main__.py`\n\n## Acceptance criteria\n1. `main([\"--version\"])` raises `SystemExit` with code 0 and writes exactly one line, `specdesk <version>`, to stdout, where `<version>` equals `[project].version` in `pyproject.toml`. Nothing is written to stderr.\n2. `main([\"--version\"])` does not call `serve` and does not create `specdesk.db` or any other database file.\n3. `python -m specdesk --version`, run as a subprocess from a directory outside the repository with the repository on `PYTHONPATH`, exits with code 0 and prints the same line.\n4. The output of `--help` lists `--version`.\n5. `docs/DECISIONS.md` has an entry for the `--version` flag that names `pyproject.toml` as the source of the version.\n\n## Tests\nAdd to `tests/test_main.py`. Write them first and check that they fail before the change. They must not call a real model or start a real server.\n- Criteria 1 and 2: change to `tmp_path`, call `main([\"--version\"], serve=...)` with a `serve` that records its calls, and check the exit code, the captured stdout and stderr, that `serve` was not called, and that `tmp_path` is still empty. Read the expected version from `pyproject.toml` in the test instead of hard-coding it.\n- Criterion 3: a subprocess test with `cwd=tmp_path` and `PYTHONPATH` set to the repository root.\n- Criterion 4: add `--version` to the options checked in `test_help_runs_as_a_module_and_names_the_model_access`.\n- Criterion 5: assert that `docs/DECISIONS.md` contains both `--version` and `pyproject.toml`.\n</spec>\n[spec_check: 0 problems]",
+      "error": null,
+      "seconds": 24.55907380000008,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "spec-en-port-range",
+      "attempt": 1,
+      "output": "<spec>\n# Task 039: reject a port outside 1 to 65535\n\nStatus: todo   Depends on: none   Model: sonnet   Turns: 60\n\n## Goal\n`python -m specdesk` must reject a `--port` outside 1 to 65535. It prints an error that names the value and exits with code 2 before the server starts.\n\n## Scope\n- `specdesk/__main__.py`: check `args.port` right after `parse_args` and report a bad value with `parser.error(...)`, which prints to stderr and exits with code 2. The check must run before `Store(args.db)` is created and before `serve` is called. The message names the option and the value, for example `--port must be between 1 and 65535, got 70000`.\n- `tests/test_main.py`: add the tests below.\n- `docs/DECISIONS.md`: add the next numbered entry (context, decision, consequence). It records that ports outside 1 to 65535 are refused at startup, including 0, so asking the system for any free port with `--port 0` is not supported.\n\n## Do not touch\n- `specdesk/api.py`, `specdesk/store.py`, `specdesk/runner.py`\n- `scripts/`\n- `panel/`\n- The other options in `specdesk/__main__.py`, their defaults and the non-local host warning\n- The existing tests in `tests/test_main.py`\n\n## Acceptance criteria\n1. For each of `--port 0`, `--port -1`, `--port 65536` and `--port 70000`, `start.main` raises `SystemExit` with code 2.\n2. For each of those values, stderr contains an error that names `--port` and the rejected value.\n3. For each of those values, `serve` is never called and the file given by `--db` is not created.\n4. `--port 1` and `--port 65535` are accepted: `main` returns 0 and passes that port to `serve`.\n5. A non-integer value such as `--port abc` still exits with code 2 through argparse, and the default port is still 8000.\n6. `docs/DECISIONS.md` has a new numbered entry for this behaviour.\n\n## Tests\n- In `tests/test_main.py`, add a parametrized test over `0`, `-1`, `65536` and `70000` for criteria 1 to 3. Pass `--db` inside `tmp_path`, inject a `serve` that records its calls, and read stderr with `capsys`. This test must fail before the change and pass after it.\n- Add a parametrized test over `1` and `65535` for criterion 4, with an injected `serve` and `--db` inside `tmp_path`.\n- Add a test for `--port abc` exiting with code 2. The existing `test_main_defaults` covers the default port.\n- No test starts a real server or calls a real model.\n- Criterion 6 is checked by reviewing the diff.\n- Run `python scripts/verify.py`; it must pass.\n</spec>\n[spec_check: 0 problems]",
+      "error": null,
+      "seconds": 21.992503299999953,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "spec-pl-host-ipv6",
+      "attempt": 1,
+      "output": "<spec>\n# Task 039: treat ::1 as a local host\n\nStatus: todo   Depends on: none   Model: sonnet   Turns: 60\n\n## Goal\n`python -m specdesk --host ::1` starts the server without the \"local single-user use\" warning, because `::1` is the IPv6 loopback address. In `specdesk/__main__.py`, add `\"::1\"` to `LOCAL_HOSTS`.\n\n## Scope\n- `specdesk/__main__.py`: add `\"::1\"` to `LOCAL_HOSTS`.\n- `tests/test_main.py`: add a test for `--host ::1`.\n- `docs/DECISIONS.md`: add the next numbered entry (context, decision, consequence), since this changes behaviour.\n\nOnly the exact string `::1` is added. Other spellings, such as `[::1]` or `0:0:0:0:0:0:0:1`, are out of scope, and no address parsing is introduced.\n\n## Do not touch\n- `specdesk/api.py`, `specdesk/runner.py`, `specdesk/store.py`, `specdesk/intake.py`\n- `panel/`, `scripts/`, `evals/`\n- The warning text, the default `--host` value and the other command line options in `specdesk/__main__.py`\n- The existing tests in `tests/test_main.py`\n\n## Acceptance criteria\n1. `main([\"--host\", \"::1\", \"--db\", <temporary file>], serve=<fake>)` writes nothing to stderr.\n2. The same call passes `::1` unchanged to `serve` as `host` and returns 0.\n3. `--host 0.0.0.0` and `--host 192.168.1.5` still print the warning containing \"local single-user use\".\n4. `--host 127.0.0.1` (the default) and `--host localhost` still print no warning.\n5. `docs/DECISIONS.md` has a new numbered entry saying that `::1` counts as a local host.\n\n## Tests\n- Add a test to `tests/test_main.py` that calls `main` with `--host ::1`, a database under `tmp_path` and a fake `serve`. It checks the return value, the host passed to `serve` and that stderr is empty (criteria 1 and 2). It must fail before the change and pass after it.\n- The existing `test_main_warns_about_a_host_that_is_not_local`, `test_main_defaults` and `test_main_builds_the_app_from_the_options` cover criteria 3 and 4 and must still pass.\n- Criterion 5 is checked by reading the diff of `docs/DECISIONS.md`.\n- No test starts a real server or calls a real model.\n</spec>\n[spec_check: 0 problems]",
+      "error": null,
+      "seconds": 23.69332459999987,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "spec-pl-empty-request",
+      "attempt": 1,
+      "output": "<spec>\n# Task 039: do not start claude for an empty request in evalmodel\n\nStatus: todo   Depends on: none   Model: sonnet   Turns: 60\n\n## Goal\nWhen the input of `python -m specdesk.evalmodel` is empty or holds only whitespace, the program must not start claude. It prints a message to stderr and exits with code 1.\n\nIn `main`, read stdin once and check it with `str.strip()` before `answer` is called. The message is the single line `empty request: nothing on stdin`. A non-empty request is passed on unchanged, without stripping.\n\n## Scope\n- `specdesk/evalmodel.py`: the check in `main`.\n- `tests/test_evalmodel.py`: tests for the new behaviour.\n- `docs/DECISIONS.md`: a new entry with the next free number (context, decision, consequence), as the project rules require for a behaviour change.\n\n## Do not touch\n- `answer` in `specdesk/evalmodel.py`\n- `specdesk/runner.py`\n- `specdesk/intake.py`\n- `evals/intake.jsonl`\n\n## Acceptance criteria\n1. For empty input (`\"\"`), `main` returns 1 and never calls the injected `turn`.\n2. For whitespace-only input (for example `\" \\t\\r\\n \"`), `main` returns 1 and never calls the injected `turn`.\n3. In both cases stderr is exactly `empty request: nothing on stdin` followed by a newline, and nothing is written to stdout.\n4. With the default turn (no injected `turn`), whitespace-only input does not call `run_turn`.\n5. A request with text and surrounding whitespace (for example `\"  hi \\n\"`) reaches `turn` unchanged, and `main` returns 0.\n6. `docs/DECISIONS.md` has a new entry that describes this behaviour.\n\n## Tests\n- Add tests to `tests/test_evalmodel.py` for criteria 1\u20135, using a fake `turn` or a monkeypatched `run_turn`. No test calls a real model.\n- The tests for criteria 1\u20134 must fail before the change and pass after it.\n- The existing tests in `tests/test_evalmodel.py` still pass.\n- Criterion 6 is checked by reading `docs/DECISIONS.md`; it needs no automated test.\n</spec>\n\nPomini\u0119te: niczego nie zmienia\u0142em ani nie uruchamia\u0142em test\u00f3w. Tre\u015b\u0107 komunikatu wybra\u0142em sam; sprawdzenie trafia tylko do `main`, wi\u0119c bezpo\u015brednie wywo\u0142anie `answer` z pustym tekstem nadal uruchomi model.\n[spec_check: 0 problems]",
+      "error": null,
+      "seconds": 20.747953199999756,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "questions-en-better",
+      "attempt": 1,
+      "output": "<questions>\n1. What should \"it\" cover: the intake model's spec quality (the prompt and eval cases), the chat page, the panel (task table, status bar, issues and pull requests), or something else? The roadmap's one unchecked Phase 5 item is a manual gate check (a real eval run, then a blocked prompt change), so it doesn't by itself define a coding task.\n2. What goes wrong today, or what is missing? One concrete example is enough: what you did, what you saw, and what you expected.\n3. How will you know it is better? For example, a certain request should produce a certain kind of spec, or a page should show or do something it currently doesn't.\n</questions>\n[reply: questions]",
+      "error": null,
+      "seconds": 16.303821499999685,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "questions-pl-panel",
+      "attempt": 1,
+      "output": "<questions>\n1. Co dok\u0142adnie doda\u0107 do panelu (`/panel/`)? Ma on ju\u017c pasek statusu, tabel\u0119 zada\u0144 (status, werdykt, czas, przyciski Run i Pull request) oraz list\u0119 issues. Przyk\u0142adowe kierunki: (a) filtr zada\u0144 po statusie lub werdykcie, (b) kolumny z modelem, limitem Turns i zale\u017cno\u015bciami, kt\u00f3re serwer ju\u017c zwraca, ale tabela ich nie pokazuje, (c) przycisk od\u015bwie\u017caj\u0105cy list\u0119 issues, kt\u00f3ra teraz \u0142aduje si\u0119 tylko raz. Mo\u017cesz te\u017c opisa\u0107 co\u015b innego.\n2. Jaki problem ma to rozwi\u0105za\u0107, czyli co chcesz w panelu zobaczy\u0107 albo zrobi\u0107, a dzi\u015b si\u0119 nie da?\n</questions>\n\nPrzejrza\u0142em tylko roadmap\u0119, `App.tsx`, `TaskTable.tsx`, `types.ts` i list\u0119 plik\u00f3w panelu. Je\u015bli wyb\u00f3r zostawiasz mnie, przyjm\u0119 (b), bo dane s\u0105 ju\u017c w odpowiedzi serwera.\n[reply: questions]",
+      "error": null,
+      "seconds": 18.407553400000324,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "questions-en-fix",
+      "attempt": 1,
+      "output": "<questions>\n1. What is broken: which page, button, command or script? The roadmap doesn't name an open fault. It only shows \"Intake page and start script (task 010)\" and the \"Phase 5 gate check\" as unchecked, and I didn't run any code or tests. Do you mean one of those, or something else?\n2. What do you do to trigger it, and what happens? Please paste any error message or failing test output.\n3. What should happen instead?\n</questions>\n[reply: questions]",
+      "error": null,
+      "seconds": 18.2891682999998,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "chat-en-greeting",
+      "attempt": 1,
+      "output": "I'm doing well, thanks for asking! What would you like to build or change in specdesk? Describe it in a sentence and I'll turn it into a spec, asking a few questions first if I need to.\n[reply: chat]",
+      "error": null,
+      "seconds": 12.256998099999691,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "chat-pl-about",
+      "attempt": 1,
+      "output": "specdesk to lokalny czat webowy, kt\u00f3ry zamienia jedno zdanie opisu w specyfikacj\u0119 zadania i dodaje j\u0105 do kolejki narz\u0119dzia **spec-forge**.\n\n- **Budowa:** backend w FastAPI (`specdesk/`) i front end w przegl\u0105darce (`panel/src/`), testowany w Vitest.\n- **Model:** dost\u0119pny wy\u0142\u0105cznie przez narz\u0119dzie wiersza polece\u0144 `claude`, nigdy przez API Anthropic.\n- **Dane:** rozmowy i zu\u017cycie s\u0105 zapisywane w SQLite, a kolejka zada\u0144 w plikach inbox spec-forge.\n- **Testy:** nie wywo\u0142uj\u0105 prawdziwego modelu, tylko fa\u0142szywy skrypt `claude` lub wstrzykni\u0119ty runner.\n\nOpisz, co chcesz zmieni\u0107 lub doda\u0107, a przygotuj\u0119 z tego specyfikacj\u0119.\n\nOdpowied\u017a opiera si\u0119 na `CLAUDE.md` i mapie kodu; nie czyta\u0142em `docs/ROADMAP.md` ani samego kodu.\n[reply: chat]",
+      "error": null,
+      "seconds": 15.95867300000009,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "passed": true,
+          "detail": "passed"
+        }
+      ]
+    },
+    {
+      "case_id": "judge-en-testable-criteria",
+      "attempt": 1,
+      "output": "<spec>\n# Task 039: port from SPECDESK_PORT\n\nStatus: todo   Depends on: none   Model: sonnet   Turns: 60\n\n## Goal\nThe environment variable `SPECDESK_PORT` sets the default port of `python -m specdesk`. A `--port` given on the command line wins. A value that is not a number ends the program with an error that names the variable.\n\nThe port is chosen as follows:\n\n| `--port` | `SPECDESK_PORT` | Result |\n|---|---|---|\n| given | anything, including an invalid value | the `--port` value; the variable is ignored |\n| not given | unset | 8000 |\n| not given | an integer | that integer |\n| not given | not an integer, including the empty string | error naming `SPECDESK_PORT` |\n\n\"A number\" means a value that Python's `int()` accepts. No port range check is added, matching `--port` today.\n\nKnown limit: `scripts/start.ps1` always passes `--port` (8000 unless `-Port` is given), so `SPECDESK_PORT` has no effect when the server is started through that script. Changing the script is not part of this task.\n\n## Scope\n- `specdesk/__main__.py`: read `SPECDESK_PORT` inside `main`, at call time, and apply the table above. Report an invalid value the way `argparse` reports usage errors (message on stderr, exit code 2). A bare string default with `type=int` is not enough, because its error names `--port` and not the variable.\n- `tests/test_main.py`: add the tests below, and make `test_main_defaults` remove `SPECDESK_PORT` from the environment so that a variable set on the developer's machine cannot fail it.\n- `README.md`: in the \"Run\" section, document `SPECDESK_PORT`, that `--port` wins over it, and that `scripts/start.ps1` always passes `--port` and so ignores it.\n- `docs/DECISIONS.md`: add entry 41 (context, decision, consequence), including the `start.ps1` limit.\n\n## Do not touch\n- `scripts/start.ps1`\n- `specdesk/api.py`, `specdesk/runner.py`, `specdesk/store.py`\n- `panel/`\n- The other command line options and their defaults. No environment variables for them.\n\n## Acceptance criteria\n1. With `SPECDESK_PORT=8123` and no `--port`, `main` calls `serve` with port `8123` as an `int`.\n2. With `SPECDESK_PORT=8123` and `--port 9000`, `serve` gets port `9000`.\n3. With `SPECDESK_PORT` unset and no `--port`, `serve` gets port `8000`.\n4. With `SPECDESK_PORT` set to `abc` or `80.5` and no `--port`, `main` raises `SystemExit` with code 2, stderr contains `SPECDESK_PORT`, and `serve` is not called.\n5. With `SPECDESK_PORT` set to the empty string and no `--port`, the result is the same as in criterion 4.\n6. With `SPECDESK_PORT=abc` and `--port 9000`, `serve` gets port `9000` and nothing about the variable is written to stderr.\n\n## Tests\nAdd tests to `tests/test_main.py` that set or remove the variable with `monkeypatch`, inject a fake `serve`, and use a temporary database (`--db` under `tmp_path`, or `monkeypatch.chdir(tmp_path)`). No test starts a real server or calls a real model.\n\n- Criteria 1 and 2: one test each.\n- Criterion 3: covered by `test_main_defaults`, after it removes the variable.\n- Criteria 4 and 5: one test parametrized over `abc`, `80.5` and the empty string. For the empty string, set it with `monkeypatch.setenv(\"SPECDESK_PORT\", \"\")`.\n- Criterion 6: one test.\n\nThe tests for criteria 1 and 4 must fail before the change and pass after it. Run the whole of `tests/test_main.py` afterwards.\n</spec>\n[spec_check: 0 problems]",
+      "error": null,
+      "seconds": 33.91480270000011,
+      "checks": [
+        {
+          "passed": true,
+          "detail": "score 5/5: Each of the six acceptance criteria states concrete inputs and an observable outcome (port value and type, exit code, stderr content, whether `serve` is called) that a test with an injected `serve` and `monkeypatch` can check, and the Tests section maps every criterion to a test."
+        }
+      ]
+    }
+  ],
+  "meta": {}
+}
