@@ -336,3 +336,13 @@ Consequence: a run does not depend on the project summary, so it measures less t
 read-only tools the model can still read the directory it runs in, so cases that must compare need the same directory.
 Every real run uses the owner's claude account. A reply can contain text that looks like the last line, so a case must
 check the last line only.
+
+## 38. The intake cases are a file in the repository, checked by the tests
+Context: evalkit reads its cases from a JSON Lines file. A broken file would only show in a real run, which uses the
+owner's claude account.
+Decision: `evals/intake.jsonl` holds 10 cases for the intake prompt, each with one tag: 4 `spec`, 3 `questions`, 2 `chat`
+and 1 `judge`. `tests/test_eval_cases.py` checks the file with the standard library only, without importing `evalkit`.
+The cases look for the last line of the eval command with `contains`.
+Consequence: adding or removing a case also means changing the counts in the test. The test knows the format of evalkit
+only from its own list of check types, so a change in evalkit does not fail the build. Unlike what entry 37 asks,
+`contains` looks at the whole reply, so a reply that quotes the expected last line can pass a case it should fail.
