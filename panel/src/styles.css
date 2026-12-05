@@ -51,3 +51,24 @@ body {
   background: #fee2e2;
   color: #991b1b;
 }
+
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid #ddd;
+  padding: 0.5rem 0;
+}
+
+.meter {
+  border-radius: 4px;
+  padding: 0.1rem 0.6rem;
+  background: #e4e7eb;
+  color: #333;
+}
+
+.meter-high {
+  background: #fee2e2;
+  color: #991b1b;
+}
