@@ -324,3 +324,15 @@ which changes nothing. It also replaces the note in entry 35 that a pull request
 Every listing runs one `git` process for each task without a report in the working tree, so each poll of the panel gets
 slower with many such tasks. The command has no timeout. A report in the working tree wins over a newer one on the branch.
 A spec that only mentions another `GitHub issue #N` closes that issue on merge.
+
+## 37. The eval command asks the intake model without the project summary
+Context: phase 5 measures the specs of the intake model with evalkit, which runs a command that reads a prompt on stdin
+and writes the answer on stdout.
+Decision: `python -m specdesk.evalmodel` sends one request with `INTAKE_PROMPT` as the whole system prompt, without the
+project summary, and with the intake's tool lists. It prints the reply and one last line: `[spec_check: N problems]`,
+`[reply: questions]` or `[reply: chat]`. Without `--project`, claude runs in the current directory and the paths a spec
+names are not checked.
+Consequence: a run does not depend on the project summary, so it measures less than what the chat sends. With the
+read-only tools the model can still read the directory it runs in, so cases that must compare need the same directory.
+Every real run uses the owner's claude account. A reply can contain text that looks like the last line, so a case must
+check the last line only.
