@@ -100,3 +100,15 @@ untouched and does nothing while every answer is empty. `scripts/start.ps1` runs
 Consequence: question forms are not rebuilt when a conversation is reopened; the questions are then plain text and are
 answered in the message box. `specdesk.db` and the directory `claude` runs in follow where the script is called from, so
 another directory shows other conversations.
+
+## 14. The project summary is bounded, and only the layout and the rules give way
+Context: the intake model should know the project it writes specs for, and the summary costs tokens on every use.
+Decision: `project_summary` writes `Layout` (depth 3, 20 entries per folder, tool and build folders skipped),
+`Test command`, `Specs` and `Rules` (first 40 lines of `CLAUDE.md`) in at most 6000 characters by default. Over the
+limit, whole lines are cut from the end of `Layout`, then of `Rules`, each ending in `... truncated`. When the rest alone
+does not fit, it raises `ValueError`, so the limit holds and no other section is cut. The next spec number is counted like
+the one approval gives: from names starting with at least three digits and a hyphen. The test command is a guess from
+text: any mention of `pytest` in `pyproject.toml`, a comment too, counts. Unreadable files and folders count as missing
+or empty.
+Consequence: callers must expect `ValueError` for a very small limit or very long spec names. `CLAUDE.md` is quoted as it
+is, so its own headings appear under `Rules`. File names and rules of the target project become part of what is returned.
