@@ -346,3 +346,15 @@ The cases look for the last line of the eval command with `contains`.
 Consequence: adding or removing a case also means changing the counts in the test. The test knows the format of evalkit
 only from its own list of check types, so a change in evalkit does not fail the build. Unlike what entry 37 asks,
 `contains` looks at the whole reply, so a reply that quotes the expected last line can pass a case it should fail.
+
+## 39. A prompt change needs an accepted eval run
+Context: the intake prompt decides the quality of every spec, and a test cannot measure it without a real model.
+Decision: `evals/baseline.json` holds the SHA-256 of `INTAKE_PROMPT` and the accepted run. `python -m specdesk.evalgate
+check` fails when the prompt has another hash, and a test runs the same check on the repository's file.
+`python -m specdesk.evalgate accept RUN.json` compares the run with the previous one through `evalkit compare
+--fail-on-regression`, refuses it unless every result passed, copies it to `evals/baseline-run.json` and writes the new
+hash. The first baseline has no run.
+Consequence: a changed prompt fails the tests until a run is accepted, and `evalkit` must be installed once there is a
+previous run. The gate does not know which prompt produced a run, so an old run can be accepted for a new prompt.
+Changes of the cases, the model or the tool lists do not trip it, and the hash can be edited by hand. A baseline that
+cannot be read, or names a missing run, counts as no previous run, so nothing is compared.
