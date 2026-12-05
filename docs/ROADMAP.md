@@ -45,8 +45,8 @@ Server started with `--project` on specdesk itself. `/api/context` returned the 
 
 ## Phase 3 (queue and panel)
 
-- [ ] Task list reader and one public next-number function (task 016)
-- [ ] Task list over HTTP (task 017)
-- [ ] Queue a task from the page (task 018)
-- [ ] Job history, duration and chat cost (task 019)
+- [x] Task list reader and one public next-number function (task 016)
+- [x] Task list over HTTP (task 017)
+- [x] Queue a task from the page (task 018)
+- [x] Job history, duration and chat cost (task 019)
 - [ ] Panel in React and TypeScript on top of these routes (tasks 020 and later, written after the backend gate)

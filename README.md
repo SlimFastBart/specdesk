@@ -45,5 +45,6 @@ The queue of the `--project` folder as JSON; each answers 404 without a project 
 - `GET /api/tasks`: every task in `Docs/Tasks`, in number order
 - `GET /api/tasks/{number}`: one task (three-digit number) with the text of its spec and report
 - `GET /api/agent`: what spec-forge's agent is doing
+- `GET /api/history`: the latest 20 job runs, newest first, with duration, outcome and exit code
 - `POST /api/tasks/{number}/run`: queue a `todo` task by writing `Docs/Tasks/inbox/NNN.run`; answers 202, 404 for an
   unknown task, or 409 with `not-todo`, `already-queued` or `agent-busy`

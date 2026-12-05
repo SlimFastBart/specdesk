@@ -187,3 +187,14 @@ Consequence: this replaces the note in entry 19 that `queue.py` writes nothing. 
 and neither does another task's run file that the agent has not taken yet. A task numbered 1000 or higher cannot be
 queued. The route takes no body and checks no origin, so a web page open in the owner's browser can send this request to
 the local server and start a `todo` task.
+
+## 22. Job history is paired from the event file, and the chat cost has its own key
+Context: the panel should show how long each job took and what the intake chat has cost.
+Decision: `queue.job_history`, served as `GET /api/history` (the latest 20 runs), reads `events.jsonl` on every call. A
+`job_finished` closes the latest open `job_started` of its job; an earlier start of that job stays unfinished, and a finish
+without a start is ignored. Newest means last started in file order. `seconds` is rounded down, and is `None` for a finish
+before its start, a time that does not parse, or two times of which only one has an offset. An `outcome` that is not text
+or an `exit` that is not an integer is `None`. `GET /api/usage` adds `chat_cost_usd`, the same sum as `total_cost_usd`.
+Consequence: `job_interrupted` is skipped, so an interrupted run looks like one still running. Durations are only as good
+as the event times: in this project's `events.jsonl` on 2026-12-05 every `job_finished` carries the same time as its
+start, which gives 0 seconds for each finished run.

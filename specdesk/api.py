@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from specdesk.context import detect_test_command, next_task_number, project_summary
 from specdesk.handling import handle_reply
 from specdesk.intake import INTAKE_PROMPT
-from specdesk.queue import QueueError, Task, agent_state, list_tasks, queue_task
+from specdesk.queue import QueueError, Task, agent_state, job_history, list_tasks, queue_task
 from specdesk.runner import ClaudeError
 from specdesk.store import ConversationInfo, Draft, Store
 from specdesk.stream import StreamEvent
@@ -301,8 +301,14 @@ def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = No
     def agent() -> dict:
         return asdict(agent_state(project()))
 
+    @app.get("/api/history")
+    def history() -> dict:
+        return {"runs": [asdict(run) for run in job_history(project())]}
+
     @app.get("/api/usage")
     def usage() -> dict:
-        return {**_latest_numbers(store), "total_cost_usd": store.total_cost()}
+        cost = store.total_cost()
+        # only the intake chat records usage; total_cost_usd stays for the page
+        return {**_latest_numbers(store), "total_cost_usd": cost, "chat_cost_usd": cost}
 
     return app

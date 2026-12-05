@@ -61,7 +61,7 @@ def test_the_task_list_has_every_field_in_number_order(project):
 
 
 @pytest.mark.parametrize("folder", [None, "missing"])
-@pytest.mark.parametrize("route", ["/api/tasks", "/api/tasks/002", "/api/agent"])
+@pytest.mark.parametrize("route", ["/api/tasks", "/api/tasks/002", "/api/agent", "/api/history"])
 def test_without_a_project_folder_the_routes_are_not_found(tmp_path, folder, route):
     with client_for(folder and tmp_path / folder) as client:
         response = client.get(route)
@@ -172,3 +172,23 @@ def test_queuing_twice_is_refused_the_second_time(project):
     assert first.status_code == 202
     assert second.status_code == 409
     assert second.json() == {"detail": "already-queued"}
+
+
+def test_the_history_lists_the_runs(project):
+    (project / ".spec-forge" / "events.jsonl").write_text(
+        '{"time": "2026-12-05T10:00:00", "event": "job_started", "job": "002"}\n'
+        '{"time": "2026-12-05T10:01:00", "event": "job_finished", "job": "002", "outcome": "green", "exit": 0}\n',
+        encoding="utf-8",
+    )
+    with client_for(project) as client:
+        response = client.get("/api/history")
+    assert response.status_code == 200
+    run = {
+        "job": "002",
+        "started": "2026-12-05T10:00:00",
+        "finished": "2026-12-05T10:01:00",
+        "seconds": 60,
+        "outcome": "green",
+        "exit": 0,
+    }
+    assert response.json() == {"runs": [run]}

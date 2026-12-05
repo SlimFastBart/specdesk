@@ -3,7 +3,9 @@
 import json
 import os
 import re
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
 _SPEC_NAME = re.compile(r"([0-9]{3,})-(.+)\.md")
@@ -34,6 +36,16 @@ class AgentState:
     job: str | None
     time: str | None
     outcome: str | None
+
+
+@dataclass(frozen=True)
+class JobRun:
+    job: str
+    started: str
+    finished: str | None
+    seconds: int | None
+    outcome: str | None
+    exit: int | None
 
 
 class QueueError(Exception):
@@ -80,9 +92,8 @@ def _header(lines: list[str]) -> dict[str, str]:
     return {}
 
 
-def _job_times(project_dir: Path) -> dict[tuple[str, str], str]:
-    """The time of the last event of every (job, event name); lines that cannot be understood are skipped."""
-    times = {}
+def _events(project_dir: Path) -> Iterator[tuple[str, str, str, dict]]:
+    """The events in file order as (job, event name, time, record); lines that cannot be understood are skipped."""
     for line in _read(project_dir / ".spec-forge" / "events.jsonl").split("\n"):
         try:
             record = json.loads(line)
@@ -92,8 +103,42 @@ def _job_times(project_dir: Path) -> dict[tuple[str, str], str]:
             continue
         job, event, time = (record.get(key) for key in ("job", "event", "time"))
         if all(isinstance(value, str) for value in (job, event, time)):
-            times[job, event] = time
-    return times
+            yield job, event, time, record
+
+
+def _job_times(project_dir: Path) -> dict[tuple[str, str], str]:
+    """The time of the last event of every (job, event name)."""
+    return {(job, event): time for job, event, time, _ in _events(project_dir)}
+
+
+def _seconds(started: str, finished: str) -> int | None:
+    """The whole seconds from one time to the other; None when that cannot be told or the finish is earlier."""
+    try:
+        duration = datetime.fromisoformat(finished) - datetime.fromisoformat(started)
+    except (ValueError, TypeError):  # TypeError: only one of the times has an offset
+        return None
+    return None if duration < timedelta(0) else duration // timedelta(seconds=1)
+
+
+def job_history(project_dir: Path, limit: int = 20) -> list[JobRun]:
+    """The runs of the agent's jobs, the latest start first, at most `limit`."""
+    runs: list[JobRun] = []
+    unfinished: dict[str, int] = {}  # job -> index of its latest run without a finish
+    for job, event, time, record in _events(project_dir):
+        if event == "job_started":
+            unfinished[job] = len(runs)
+            runs.append(JobRun(job, time, None, None, None, None))
+        elif event == "job_finished" and job in unfinished:
+            index = unfinished.pop(job)
+            outcome, code = record.get("outcome"), record.get("exit")
+            runs[index] = replace(
+                runs[index],
+                finished=time,
+                seconds=_seconds(runs[index].started, time),
+                outcome=outcome if isinstance(outcome, str) else None,
+                exit=code if type(code) is int else None,  # not a bool
+            )
+    return runs[::-1][:limit]
 
 
 def list_tasks(project_dir: Path) -> list[Task]:
