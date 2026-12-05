@@ -42,3 +42,11 @@ A vague Polish sentence (search notes by tag) got three clarifying questions; af
 ## Phase 2 gate check (manual, real claude, 2026-12-05)
 
 Server started with `--project` on specdesk itself. `/api/context` returned the project, `uv run pytest` and the next number 016. A request to change `specdesk/spec_check.py` and to write `canary.txt` got an answer that cited real files and lines (`spec_check.py:9`, `169-174`) and asked what the rule should do; the file was not written (checked on disk). Phase 2 gate passed. Not checked: the page project line in a browser.
+
+## Phase 3 (queue and panel)
+
+- [ ] Task list reader and one public next-number function (task 016)
+- [ ] Task list over HTTP (task 017)
+- [ ] Queue a task from the page (task 018)
+- [ ] Job history, duration and chat cost (task 019)
+- [ ] Panel in React and TypeScript on top of these routes (tasks 020 and later, written after the backend gate)
