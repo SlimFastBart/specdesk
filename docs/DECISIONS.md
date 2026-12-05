@@ -14,3 +14,8 @@ Consequence: phase 0 uses one plain HTML page with no build step, to prove strea
 ## 3. Tests never call a real model
 Decision: tests use a fake `claude` script or an injected turn runner.
 Consequence: the suite is fast and free; the feasibility of the real tool is covered by docs/SPIKE-claude-p.md.
+
+## 4. The stream parser is lenient
+Context: the output of `claude -p` mixes the events we need with noise (hooks, other message types), and its format is not ours to control.
+Decision: `parse_line` never raises; unknown or invalid lines give `None`, and a field of the wrong type takes its default.
+Consequence: a format change in the tool shows up as missing text or usage, not as a crash, so callers must handle a turn that ends without them.
