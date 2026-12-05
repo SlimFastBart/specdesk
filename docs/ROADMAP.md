@@ -49,6 +49,7 @@ Server started with `--project` on specdesk itself. `/api/context` returned the 
 - [x] Task list over HTTP (task 017)
 - [x] Queue a task from the page (task 018)
 - [x] Job history, duration and chat cost (task 019)
-- [ ] Verify script for the server and the panel (task 020)
+- [x] Verify script for the server and the panel (task 020)
 - [x] Panel API client, task table, status bar, app with polling (tasks 021 to 024)
 - [x] The server serves the built panel (task 025)
+- [ ] Gate fix: queue into `.spec-forge/inbox`, read the idle status line (task 027); no Run button on tasks that ran (task 028)
