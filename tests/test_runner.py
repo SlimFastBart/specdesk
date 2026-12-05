@@ -41,6 +41,24 @@ def test_build_argv_puts_the_system_prompt_before_resume():
     assert build_argv(["claude"], None, "be brief") == ["claude", *FLAGS, *system]
 
 
+def test_build_argv_puts_the_tool_lists_between_the_system_prompt_and_resume():
+    allowed = ("Read", "Grep", "Glob")
+    blocked = ("Edit", "Write", "MultiEdit", "NotebookEdit", "Bash")
+    argv = build_argv(["claude"], "abc", "be brief", allowed_tools=allowed, disallowed_tools=blocked)
+    assert argv == [
+        "claude", *FLAGS, "--append-system-prompt", "be brief",
+        "--allowedTools", *allowed, "--disallowedTools", *blocked, "--resume", "abc",
+    ]
+    argv = build_argv(["claude"], "abc", "be brief", allowed_tools=(), disallowed_tools=())
+    assert "--allowedTools" not in argv and "--disallowedTools" not in argv
+
+
+def test_run_turn_passes_the_tool_lists(tmp_path):
+    base = fake(tmp_path, "result(json.dumps(sys.argv[1:]))")
+    (event,) = run_turn("hi", base=base, allowed_tools=["Read"], disallowed_tools=["Bash"])
+    assert json.loads(event.text) == [*FLAGS, "--allowedTools", "Read", "--disallowedTools", "Bash"]
+
+
 def test_run_turn_passes_the_system_prompt(tmp_path):
     base = fake(tmp_path, "result(json.dumps(sys.argv[1:]))")
     (event,) = run_turn("hi", base=base, system_prompt="be brief", resume="abc")

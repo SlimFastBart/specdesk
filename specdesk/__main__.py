@@ -9,6 +9,7 @@ from pathlib import Path
 import uvicorn
 
 from specdesk.api import create_app
+from specdesk.intake import BLOCKED_TOOLS, READ_ONLY_TOOLS
 from specdesk.runner import run_turn
 from specdesk.store import Store
 from specdesk.stream import StreamEvent
@@ -30,11 +31,12 @@ def main(argv: list[str] | None = None, serve: Callable[..., None] = uvicorn.run
         default="claude",
         help="command that starts claude, split like a POSIX shell line (default: %(default)s)",
     )
-    parser.add_argument("--cwd", type=Path, default=Path.cwd(), help="directory claude runs in (default: current)")
+    parser.add_argument("--cwd", type=Path, help="directory claude runs in (default: the --project directory)")
     parser.add_argument(
         "--project", type=Path, default=Path.cwd(), help="project that approved specs are written to (default: current)"
     )
     args = parser.parse_args(argv)
+    cwd = args.cwd or args.project
 
     if args.host not in LOCAL_HOSTS:
         print(
@@ -45,7 +47,15 @@ def main(argv: list[str] | None = None, serve: Callable[..., None] = uvicorn.run
     base = shlex.split(args.claude_cmd)
 
     def turn(prompt: str, resume: str | None, system_prompt: str | None) -> Iterator[StreamEvent]:
-        return run_turn(prompt, base=base, resume=resume, cwd=args.cwd, system_prompt=system_prompt)
+        return run_turn(
+            prompt,
+            base=base,
+            resume=resume,
+            cwd=cwd,
+            system_prompt=system_prompt,
+            allowed_tools=READ_ONLY_TOOLS,
+            disallowed_tools=BLOCKED_TOOLS,
+        )
 
     store = Store(args.db)
     try:

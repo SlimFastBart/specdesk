@@ -67,9 +67,43 @@ def test_main_defaults(tmp_path, monkeypatch, capsys):
     assert start.main([], serve=serve) == 0
 
     assert served == [("127.0.0.1", 8000)]
-    assert turns == [{"base": ["claude"], "resume": None, "cwd": Path.cwd(), "system_prompt": INTAKE_PROMPT}]
+    assert turns == [
+        {
+            "base": ["claude"],
+            "resume": None,
+            "cwd": Path.cwd(),
+            "system_prompt": INTAKE_PROMPT,
+            "allowed_tools": ("Read", "Grep", "Glob"),
+            "disallowed_tools": ("Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"),
+        }
+    ]
     assert (tmp_path / "specdesk.db").is_file()
     assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize(
+    "options, cwd",
+    [
+        ([], "."),
+        (["--project", "target"], "target"),
+        (["--project", "target", "--cwd", "work"], "work"),
+        (["--cwd", "work"], "work"),
+        (["--project", "target", "--cwd", "."], "."),
+    ],
+)
+def test_main_runs_claude_in_the_project_unless_cwd_is_given(tmp_path, monkeypatch, options, cwd):
+    monkeypatch.chdir(tmp_path)
+    turns = []
+    monkeypatch.setattr(start, "run_turn", lambda prompt, **options: turns.append(options) or iter(()))
+
+    def serve(app, host, port):
+        with TestClient(app) as client:
+            conversation = client.post("/api/conversations").json()["id"]
+            client.post(f"/api/conversations/{conversation}/messages", json={"text": "hi"})
+
+    assert start.main(options, serve=serve) == 0
+
+    assert turns[0]["cwd"].resolve() == (tmp_path / cwd).resolve()
 
 
 @pytest.mark.parametrize("options, project", [([], "."), (["--project", "target"], "target")])

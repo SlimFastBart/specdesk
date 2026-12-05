@@ -3,6 +3,9 @@
 import re
 from dataclasses import dataclass
 
+READ_ONLY_TOOLS = ("Read", "Grep", "Glob")
+BLOCKED_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit", "Bash")
+
 INTAKE_PROMPT = """\
 You turn a user's request into a specification for a coding agent.
 
@@ -20,6 +23,11 @@ Do not put a <questions> or <spec> block inside a code fence: a fenced block is 
 
 Ask questions only when needed: when the request is too vague to write testable criteria. Otherwise write the spec.
 Never ask twice in a row about the same thing; after an unclear answer, choose a sensible default and state it in the spec.
+
+Look at the project with the read-only tools (Read, Grep, Glob) before you ask anything that the code can answer.
+In the spec's Scope and Do not touch sections, name real file paths from the project.
+Mark files that do not exist yet with (new) after the path.
+You must never change files.
 
 The spec has this format:
 - a title line: # Task NNN: <title>

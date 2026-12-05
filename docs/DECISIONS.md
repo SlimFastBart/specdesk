@@ -112,3 +112,12 @@ text: any mention of `pytest` in `pyproject.toml`, a comment too, counts. Unread
 or empty.
 Consequence: callers must expect `ValueError` for a very small limit or very long spec names. `CLAUDE.md` is quoted as it
 is, so its own headings appear under `Rules`. File names and rules of the target project become part of what is returned.
+
+## 15. The intake model reads the project and may not change it
+Context: a spec that names real files is better, but the model that writes it must leave the project as it found it.
+Decision: every turn of `python -m specdesk` passes `--allowedTools Read Grep Glob` and
+`--disallowedTools Edit Write MultiEdit NotebookEdit Bash`, and the intake prompt says to read before asking and never to
+change files. `claude` runs in `--cwd`, which defaults to the `--project` directory (the current one without `--project`).
+Consequence: what the model reads becomes part of the conversation sent to it. The rule is a list of names: a tool that is
+not on it (`PowerShell`, MCP tools, subagents) is not blocked by these flags and depends on the permission settings of the
+user's `claude`. The read tools are not confined to the project directory by specdesk.
