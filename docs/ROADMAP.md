@@ -49,4 +49,6 @@ Server started with `--project` on specdesk itself. `/api/context` returned the 
 - [x] Task list over HTTP (task 017)
 - [x] Queue a task from the page (task 018)
 - [x] Job history, duration and chat cost (task 019)
-- [ ] Panel in React and TypeScript on top of these routes (tasks 020 and later, written after the backend gate)
+- [ ] Verify script for the server and the panel (task 020)
+- [ ] Panel API client, task table, status bar, app with polling (tasks 021 to 024)
+- [ ] The server serves the built panel (task 025)

@@ -198,3 +198,8 @@ or an `exit` that is not an integer is `None`. `GET /api/usage` adds `chat_cost_
 Consequence: `job_interrupted` is skipped, so an interrupted run looks like one still running. Durations are only as good
 as the event times: in this project's `events.jsonl` on 2026-12-05 every `job_finished` carries the same time as its
 start, which gives 0 seconds for each finished run.
+
+## 23. The panel skeleton is made by hand, the panel's code by the agent
+Context: the headless builder may run only the verify command, so it cannot run `npm install`. The panel needs Vite, React, TypeScript and Vitest.
+Decision: the skeleton (`panel/package.json`, lock file, Vite and TypeScript config, one placeholder test) was written and checked by hand; the panel's logic and components are built by tasks 020 to 025. `scripts/verify.py` (task 020) runs pytest and then the panel's tests and build.
+Consequence: a fresh checkout needs `npm ci` in `panel/` before the verify command passes. Vitest 3 is used because Vitest 2 types do not match Vite 6.
