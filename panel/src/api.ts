@@ -1,4 +1,4 @@
-import type { AgentState, JobRun, Task, Usage } from "./types";
+import type { AgentState, Issue, JobRun, Task, Usage } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -36,6 +36,21 @@ export function createApi(fetchFn: typeof fetch = fetch) {
     getUsage: () => get<Usage>("/api/usage"),
     queueTask: async (number: string): Promise<void> => {
       await request(`/api/tasks/${encodeURIComponent(number)}/run`, { method: "POST" });
+    },
+    getIssues: async () => (await get<{ issues: Issue[] }>("/api/issues")).issues,
+    startIssueChat: async (number: number) => {
+      const response = await request(`/api/issues/${number}/conversation`, { method: "POST" });
+      const body: { conversation_id: number; draft: string } = await response.json();
+      return { conversationId: body.conversation_id, draft: body.draft };
+    },
+    openPullRequest: async (number: string, issue?: number): Promise<string> => {
+      // the route requires a JSON body; JSON.stringify leaves an omitted issue out of it
+      const response = await request(`/api/tasks/${encodeURIComponent(number)}/pr`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ issue }),
+      });
+      return ((await response.json()) as { url: string }).url;
     },
   };
 }

@@ -29,6 +29,13 @@ export interface JobRun {
   exit: number | null;
 }
 
+export interface Issue {
+  number: number;
+  title: string;
+  url: string;
+  labels: string[];
+}
+
 export interface Usage {
   five_hour: number | null;
   seven_day: number | null;

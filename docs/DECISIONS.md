@@ -303,3 +303,11 @@ first. `POST /api/tasks/{number}/pr` requires a JSON body, also an empty object.
 (anything with `list_issues` and `get_issue`, by default the `github` module) and `pr_opener`.
 Consequence: issue text, written by anyone who can open an issue, reaches the model only when the owner sends it. A
 reload of an address with a draft fills the box again. Every call of the conversation route creates a new conversation.
+
+## 35. The panel loads the issues once, and opens a pull request only on a click
+Context: loading the issues runs `gh`, which has no timeout and can fail while the rest of the panel works.
+Decision: the panel asks for the issues once at start, apart from the poll. A failure shows `Issues not available`, and
+its message stays in the alert whenever there is no other error. `Pull request` shows on every task with verdict `GREEN`
+and calls the route without an issue number, with the body `{}`.
+Consequence: new issues, and issues after a failure, need a reload of the panel. A pull request opened from the panel is
+not tied to an issue. Only the link of the last pull request is shown, and it is gone after a reload.

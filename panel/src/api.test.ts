@@ -63,6 +63,33 @@ test("a failed response or a failed fetch throws ApiError", async () => {
   expect(await failure(createApi(offline).getUsage())).toMatchObject({ status: 0, message: "server not reachable" });
 });
 
+test("the issue and pull request calls use their routes and map the answers", async () => {
+  const issue = { number: 12, title: "A bug", url: "https://example.test/12", labels: ["bug"] };
+  const issues = fakeFetch({ issues: [issue] });
+  expect(await createApi(issues).getIssues()).toEqual([issue]);
+  expect(issues.mock.calls).toEqual([["/api/issues"]]);
+
+  const chat = fakeFetch({ conversation_id: 7, draft: "Issue text" }, { status: 201 });
+  expect(await createApi(chat).startIssueChat(12)).toEqual({ conversationId: 7, draft: "Issue text" });
+  expect(chat.mock.calls).toEqual([["/api/issues/12/conversation", { method: "POST" }]]);
+
+  const url = "https://example.test/pull/3";
+  const post = { method: "POST", headers: { "Content-Type": "application/json" } };
+  const withIssue = fakeFetch({ url }, { status: 201 });
+  expect(await createApi(withIssue).openPullRequest("026", 12)).toBe(url);
+  expect(withIssue.mock.calls).toEqual([["/api/tasks/026/pr", { ...post, body: '{"issue":12}' }]]);
+
+  const without = fakeFetch({ url }, { status: 201 });
+  expect(await createApi(without).openPullRequest("026")).toBe(url);
+  expect(without.mock.calls).toEqual([["/api/tasks/026/pr", { ...post, body: "{}" }]]);
+
+  const refused = fakeFetch({ detail: "not-green" }, { status: 409 });
+  expect(await failure(createApi(refused).openPullRequest("026"))).toMatchObject({ status: 409, detail: "not-green" });
+  const broken = fakeFetch({ detail: "gh-failed: no" }, { status: 502 });
+  expect(await failure(createApi(broken).getIssues())).toMatchObject({ status: 502, detail: "gh-failed: no" });
+  expect(await failure(createApi(broken).startIssueChat(12))).toMatchObject({ status: 502 });
+});
+
 test("the task number is encoded into the URL", async () => {
   const fetchFn = fakeFetch({}, { status: 202 });
 
