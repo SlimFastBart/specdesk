@@ -229,3 +229,12 @@ status `todo`. Status and verdict chips take their class from the value; the sty
 Consequence: runs in another order would show the wrong duration. The server sends only the latest 20 runs, so older tasks
 show `-`. A status or verdict without its own colour gets the grey chip. A second click before `agentBusy` turns true
 calls `onRun` again.
+
+## 27. The status bar gets the time from its caller
+Context: the panel shows the agent's state, the usage windows, the 5-hour reset and the chat cost; the countdown depends on
+the current time.
+Decision: `StatusBar` gets `agent`, `usage` and `now` as props; it does not fetch, set timers or read the clock. Minutes to
+the reset are rounded up. The 5-hour meter is marked from the unrounded value 0.8. Without `usage` every value shows `-`.
+A running agent without a job shows `unknown`.
+Consequence: the countdown moves only when the caller passes a new `now`. A value just under 0.8 can read `80%` without the
+mark.
