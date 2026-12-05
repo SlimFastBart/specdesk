@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from specdesk import github
-from specdesk.github import GithubError, Issue, get_issue, list_issues
+from specdesk.github import GithubError, Issue, get_issue, issue_prompt, list_issues
 
 GH = "C:/tools/gh.exe"
 FIELDS = "number,title,body,url,labels"
@@ -113,6 +113,19 @@ def test_missing_body_and_labels_get_defaults(tmp_path):
     viewed = get_issue(tmp_path, 7, run=FakeRun(json.dumps(bare)), which=which)
     for issue in (listed, viewed):
         assert (issue.body, issue.labels) == ("", ())
+
+
+def test_issue_prompt_is_title_line_body_and_url():
+    issue = Issue(7, "Search is slow", "First line.\n\nSecond *line*.", "https://example.test/7", ("bug",))
+    assert issue_prompt(issue) == (
+        "GitHub issue #7: Search is slow\n\nFirst line.\n\nSecond *line*.\n\nhttps://example.test/7"
+    )
+
+
+@pytest.mark.parametrize("body", ["", " \n"])
+def test_issue_prompt_leaves_out_an_empty_body(body):
+    issue = Issue(7, "Search is slow", body, "https://example.test/7", ())
+    assert issue_prompt(issue) == "GitHub issue #7: Search is slow\n\nhttps://example.test/7"
 
 
 def test_module_reads_no_environment_token_or_file():

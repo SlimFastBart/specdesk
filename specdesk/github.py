@@ -36,6 +36,12 @@ def get_issue(project_dir: Path, number: int, run=subprocess.run, which=shutil.w
     return _issue(_gh_json(project_dir, ["issue", "view", str(number)], run, which))
 
 
+def issue_prompt(issue: Issue) -> str:
+    """The first chat message that turns an issue into a spec."""
+    parts = [f"GitHub issue #{issue.number}: {issue.title}", issue.body.strip(), issue.url]
+    return "\n\n".join(part for part in parts if part)
+
+
 def _gh_json(project_dir: Path, args: list[str], run, which):
     gh = which("gh")
     if gh is None:
