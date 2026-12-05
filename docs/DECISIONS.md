@@ -269,3 +269,10 @@ Decision: `queue.queue_task` writes `.spec-forge/inbox/NNN.run`, creating the fo
 outcome.
 Consequence: this replaces the folder in entry 21 and the note about `idle` in entry 19. Run files left in
 `Docs/Tasks/inbox` are neither moved nor removed; such a task has to be queued again.
+
+## 31. A task with a verdict has no Run button
+Context: the agent does not rewrite the `Status:` line of a spec, so a task that already ran is still `todo` and showed a
+Run button.
+Decision: Run shows only for status `todo` (without case) and verdict `null`.
+Consequence: this narrows the rule in entry 26. A task with any verdict, also `RED`, cannot be started again from the
+panel.

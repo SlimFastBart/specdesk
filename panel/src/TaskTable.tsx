@@ -40,7 +40,7 @@ export function TaskTable({ tasks, runs, agentBusy, onRun }: Props) {
             </td>
             <td>{formatDuration(runs.find((run) => run.job === task.number)?.seconds ?? null)}</td>
             <td>
-              {task.status.toLowerCase() === "todo" && (
+              {task.status.toLowerCase() === "todo" && task.verdict === null && (
                 <button type="button" disabled={agentBusy} onClick={() => onRun(task.number)}>
                   Run
                 </button>

@@ -84,6 +84,29 @@ test("only a todo row has a Run button, disabled while the agent is busy, that c
   expect(onRun.mock.calls).toEqual([["002"]]);
 });
 
+test("a todo task has a Run button only while it has no verdict", () => {
+  const tasks = [
+    task({ number: "001", verdict: null }),
+    task({ number: "002", verdict: "GREEN" }),
+    task({ number: "003", verdict: "NEEDS-EYES" }),
+    task({ number: "004", verdict: "RED" }),
+  ];
+
+  render(table({ tasks }));
+
+  const buttons = screen.getAllByRole("button", { name: "Run" });
+  expect(buttons.map((button) => button.closest("tr")?.querySelector("td")?.textContent)).toEqual(["001"]);
+});
+
+test("a todo row with a verdict shows its chips and an empty action cell", () => {
+  const { container } = render(table({ tasks: [task({ verdict: "GREEN" })] }));
+
+  expect(rows(container)).toEqual([["001", "A task", "todo", "GREEN", "-"]]);
+  expect(screen.getByText("todo").className).toBe("chip chip-todo");
+  expect(screen.getByText("GREEN").className).toBe("chip chip-green");
+  expect(container.querySelector("tbody td:last-child")?.innerHTML).toBe("");
+});
+
 test("no tasks renders No tasks yet", () => {
   render(table({ tasks: [] }));
 
