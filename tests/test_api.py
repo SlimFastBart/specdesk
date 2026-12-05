@@ -189,6 +189,7 @@ def test_usage_endpoint_reflects_records_and_sums_cost(client, runner):
         "seven_day": None,
         "resets_at": None,
         "total_cost_usd": 0.0,
+        "chat_cost_usd": 0.0,
     }
     conversation = new_conversation(client)
     runner.turns = [
@@ -209,4 +210,5 @@ def test_usage_endpoint_reflects_records_and_sums_cost(client, runner):
         "seven_day": 0.6,
         "resets_at": 30,
         "total_cost_usd": 1.75,
+        "chat_cost_usd": 1.75,
     }

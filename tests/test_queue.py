@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from specdesk.context import next_task_number
-from specdesk.queue import AgentState, QueueError, Task, agent_state, list_tasks, queue_task
+from specdesk.queue import AgentState, JobRun, QueueError, Task, agent_state, job_history, list_tasks, queue_task
 
 UNKNOWN = AgentState("unknown", None, None, None)
 
@@ -196,3 +196,82 @@ def test_a_number_that_is_not_three_digits_writes_nothing(tmp_path, number):
 
     assert refusal(project, number) == "unknown-task"
     assert files_under(tmp_path) == before
+
+
+def finish(time: str, job: str, outcome: str = "green", code: int = 0) -> str:
+    return json.dumps({"time": time, "event": "job_finished", "job": job, "outcome": outcome, "exit": code})
+
+
+def history(root: Path, *lines: str, **options: int) -> list[JobRun]:
+    write(root, ".spec-forge/events.jsonl", "\n".join(lines))
+    return job_history(root, **options)
+
+
+T0 = "2026-12-05T10:00:00"
+T1 = "2026-12-05T10:01:30"
+T2 = "2026-12-05T11:00:00"
+T3 = "2026-12-05T11:00:05"
+
+
+def test_the_history_pairs_starts_with_finishes_newest_first(tmp_path):
+    lines = [
+        finish(T0, "009"),  # no start: not a run
+        event(T0, "job_started", "001"),
+        event(T0, "job_started", "002"),
+        finish(T1, "001", "red", 1),
+        event(T2, "job_started", "001"),  # never finishes: the job is started again first
+        event(T2, "job_started", "001"),
+        finish(T3, "001"),
+    ]
+    runs = [
+        JobRun("001", T2, T3, 5, "green", 0),
+        JobRun("001", T2, None, None, None, None),
+        JobRun("002", T0, None, None, None, None),
+        JobRun("001", T0, T1, 90, "red", 1),
+    ]
+
+    assert history(tmp_path, *lines) == runs
+    assert history(tmp_path, *lines, limit=2) == runs[:2]
+    assert history(tmp_path, *lines, limit=0) == []
+
+
+def test_the_history_has_at_most_twenty_runs_by_default(tmp_path):
+    lines = [event(T0, "job_started", f"{number:03}") for number in range(25)]
+
+    assert [run.job for run in history(tmp_path, *lines)] == [f"{number:03}" for number in range(24, 4, -1)]
+
+
+@pytest.mark.parametrize(
+    ("started", "finished", "seconds"),
+    [
+        (T0, T0, 0),
+        ("2026-12-05T10:00:00.000", "2026-12-05T10:00:02.900", 2),
+        ("2026-12-05T23:59:00", "2026-12-06T00:01:00", 120),
+        ("2026-12-05T10:00:01", T0, None),
+        ("2026-12-05T10:00:00.500", "2026-12-05T10:00:00.000", None),
+        ("soon", T0, None),
+        (T0, "", None),
+        (T0, "2026-12-05T10:00:05+00:00", None),  # only one has an offset
+    ],
+)
+def test_seconds_are_the_whole_seconds_of_a_run_or_none(tmp_path, started, finished, seconds):
+    runs = history(tmp_path, event(started, "job_started", "001"), finish(finished, "001"))
+
+    assert runs == [JobRun("001", started, finished, seconds, "green", 0)]
+
+
+def test_the_history_skips_broken_lines_and_unknown_events(tmp_path):
+    assert job_history(tmp_path) == []
+
+    lines = [
+        "{broken",
+        "[1]",
+        "[" * 100_000,
+        "",
+        event(T0, "job_started", "001"),
+        event(T0, "job_interrupted", "001"),
+        json.dumps({"event": "job_finished", "job": "001"}),
+        json.dumps({"time": T1, "event": "job_finished", "job": "001", "outcome": 3, "exit": "0"}),
+    ]
+
+    assert history(tmp_path, *lines) == [JobRun("001", T0, T1, 90, None, None)]
