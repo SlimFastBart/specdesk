@@ -17,7 +17,7 @@ Status: todo   Depends on: none   Model: sonnet   Turns: 60
 Greet the user.
 
 ## Scope
-- `greet.py`
+- `greet.py` (new)
 
 ## Do not touch
 - nothing else
@@ -222,6 +222,20 @@ def test_approve_refuses_what_must_not_be_written(client, runner, conversation, 
     assert approve(client, other, 3).status_code == 409
     assert existing.read_text(encoding="utf-8") == "mine"
     assert draft_of(client, other).json()["status"] == "draft"
+
+
+def test_a_draft_with_missing_paths_cannot_be_approved(client, runner, conversation, tmp_path):
+    missing = GOOD.replace("`greet.py` (new)", "`greet.py`")
+    runner.turns = [turn(spec(missing)), turn(spec(missing))]
+
+    events = send(client, conversation, "greet")
+
+    assert "'greet.py'" in runner.calls[1][0]
+    draft = draft_of(client, conversation).json()
+    assert len(draft["problems"]) == 1 and "'greet.py'" in draft["problems"][0]
+    assert events[1][1]["problems"] == draft["problems"]
+    assert approve(client, conversation, draft["id"]).status_code == 409
+    assert files(tmp_path) == []
 
 
 def test_reject_marks_the_newest_draft(client, runner, conversation, tmp_path):

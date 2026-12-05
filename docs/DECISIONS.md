@@ -121,3 +121,14 @@ change files. `claude` runs in `--cwd`, which defaults to the `--project` direct
 Consequence: what the model reads becomes part of the conversation sent to it. The rule is a list of names: a tool that is
 not on it (`PowerShell`, MCP tools, subagents) is not blocked by these flags and depends on the permission settings of the
 user's `claude`. The read tools are not confined to the project directory by specdesk.
+
+## 16. A draft may only name paths that exist or are marked new
+Context: a spec that names a file the project does not have sends the coding agent in the wrong direction.
+Decision: with a project folder, `check_spec` reads the single-backtick spans of `Scope` and `Do not touch`, outside fenced
+code. A span without whitespace that contains `/` or ends in a dot and 1 to 5 letters or digits is a path. It must exist
+under the folder, unless it contains `*` or `(new)` follows it, spaces allowed in between. `(new)` covers only that
+reference, so another unmarked mention of the same path is still checked. An absolute path, or one that climbs out with
+`..`, is refused without looking at the disk; links inside the project are followed. Spellings of one path (`a`, `a/`,
+`./a`) give one problem, with the code `missing-path`.
+Consequence: URLs, routes such as `/api/usage` and dotted names such as `store.draft` count as paths in these two sections
+and block approval. A draft is checked when it is saved, not again on approval.

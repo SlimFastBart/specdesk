@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from specdesk.intake import Questions, SpecDraft, parse_reply
 from specdesk.spec_check import check_spec
@@ -17,11 +18,18 @@ class Outcome:
     problems: tuple[str, ...] = ()
 
 
-def _problems(markdown: str) -> tuple[str, ...]:
-    return tuple(problem.message for problem in check_spec(markdown))
+def _problems(markdown: str, project_dir: Path | None) -> tuple[str, ...]:
+    return tuple(problem.message for problem in check_spec(markdown, project_dir))
 
 
-def handle_reply(text: str, *, conversation_id: int, store: Store, repair: Callable[[str], str]) -> Outcome:
+def handle_reply(
+    text: str,
+    *,
+    conversation_id: int,
+    store: Store,
+    repair: Callable[[str], str],
+    project_dir: Path | None = None,
+) -> Outcome:
     """Read an answer; a spec is saved as a draft, after at most one repair when it has problems."""
     reply = parse_reply(text)
     if isinstance(reply, Questions):
@@ -30,7 +38,7 @@ def handle_reply(text: str, *, conversation_id: int, store: Store, repair: Calla
         return Outcome("chat")
 
     markdown = reply.markdown
-    problems = _problems(markdown)
+    problems = _problems(markdown, project_dir)
     if problems:
         listed = "\n".join(f"- {message}" for message in problems)
         try:
@@ -42,7 +50,7 @@ def handle_reply(text: str, *, conversation_id: int, store: Store, repair: Calla
             repaired = parse_reply(answer)
             if isinstance(repaired, SpecDraft):
                 markdown = repaired.markdown
-                problems = _problems(markdown)
+                problems = _problems(markdown, project_dir)
 
     store.save_draft(conversation_id, markdown, problems)
     return Outcome("spec", markdown=markdown, problems=problems)

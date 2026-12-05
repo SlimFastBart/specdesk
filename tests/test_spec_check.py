@@ -131,3 +131,83 @@ def test_empty_text_and_rule_order():
 )
 def test_messages_say_what_to_fix(old, new, message):
     assert message in [problem.message for problem in check_spec(broken(old, new))]
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "project"
+    (root / "pkg").mkdir(parents=True)
+    (root / "pkg" / "app.py").write_text("", encoding="utf-8")
+    (root / "app.py").write_text("", encoding="utf-8")
+    return root
+
+
+def path_problems(scope: str, project: Path) -> list[str]:
+    """Check SPEC with another Scope line; return the messages, all of which must be `missing-path`."""
+    problems = check_spec(broken("- `app.py`", f"- {scope}"), project)
+    assert [problem.code for problem in problems] == ["missing-path"] * len(problems)
+    return [problem.message for problem in problems]
+
+
+def test_existing_paths_give_no_problem(project):
+    assert path_problems("`app.py`, `pkg/app.py`, `pkg`, `pkg/` and `pkg/../app.py`", project) == []
+
+
+def test_a_missing_path_is_reported_once(project):
+    markdown = broken("- `app.py`", "- `pkg/gone.py` and `pkg/gone.py`").replace("everything else", "`pkg/gone.py`")
+    problems = check_spec(markdown, project)
+    assert [problem.code for problem in problems] == ["missing-path"]
+    assert "'pkg/gone.py'" in problems[0].message
+
+
+def test_each_missing_path_is_its_own_problem(project):
+    paths = ["gone.py", "data.json", "docs/"]
+    messages = path_problems(", ".join(f"`{path}`" for path in paths), project)
+    assert len(messages) == len(paths)
+    assert all(f"'{path}'" in message for path, message in zip(paths, messages))
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["`gone.py` (new)", "`gone/`(new): a folder", "`../gone.py` (new)", "`gone.py` (new) next to `app.py`"],
+)
+def test_a_new_path_is_never_a_problem(project, line):
+    assert path_problems(line, project) == []
+    assert check_spec(broken("everything else", line), project) == []
+
+
+def test_new_marks_only_the_reference_before_it(project):
+    messages = path_problems("`gone.py` next to `other.py` (new)", project)
+    assert len(messages) == 1
+    assert "'gone.py'" in messages[0]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["`tests/test_*.py`", "`Status: todo`", "`check_spec`", "`greet()`", "`uv run pkg/gone.py`", "``gone.py``"],
+)
+def test_globs_and_other_code_spans_are_skipped(project, line):
+    assert path_problems(line, project) == []
+
+
+@pytest.mark.parametrize("path", ["../x", "pkg/../../x", "..\\x.py", "/etc/hosts", "C:/x.py", "C:\\x.py"])
+def test_a_path_outside_the_project_is_a_problem(project, path):
+    (project.parent / "x").write_text("", encoding="utf-8")  # existing does not make it part of the project
+    messages = path_problems(f"`{path}`", project)
+    assert len(messages) == 1
+    assert f"'{path}'" in messages[0]
+    assert "outside the project" in messages[0]
+
+
+def test_other_sections_are_not_checked(project):
+    markdown = (
+        broken("Add a button.", "Add `goal.py`.")
+        .replace("saves the form.", "saves `criteria.py`.")
+        .replace("Each criterion has its own test.", "See `tests/gone.py`.")
+        + "\n## Notes\n`notes.py`\n"
+    )
+    assert check_spec(markdown, project) == []
+
+
+def test_without_a_folder_paths_are_not_checked():
+    assert check_spec(broken("- `app.py`", "- `gone.py` and `../x`")) == []
