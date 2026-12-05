@@ -1,7 +1,10 @@
 """Check a spec draft against what spec-forge reads from its header and what its reviewer expects."""
 
+import os
+import posixpath
 import re
 from dataclasses import dataclass
+from pathlib import Path, PureWindowsPath
 
 SECTIONS = ("Goal", "Scope", "Do not touch", "Acceptance criteria", "Tests")
 MODELS = ("sonnet", "opus", "haiku")
@@ -12,6 +15,7 @@ _HEADING = re.compile(r"(#{1,2})\s+(.*)")
 _ITEM = re.compile(r"([0-9]+)\.(?:\s+|$)(.*)")
 _FENCE = re.compile(r"\s*(`{3,}(?=[^`]*$)|~{3,})")
 _INLINE_CODE = re.compile(r"(`+).+?\1")
+_PATH = re.compile(r"(?=\S*/|\S*\.[A-Za-z0-9]{1,5}$)\S+")
 _VAGUE = re.compile(r"\b(etc|and\s+so\s+on|appropriate|properly|as\s+needed|should\s+work)\b", re.IGNORECASE)
 _PLACEHOLDER = re.compile(r"\bTODO\b|\bTBD\b|<(?:[A-Za-z_][\w .-]*|\.\.\.)>")
 
@@ -130,8 +134,33 @@ def _check_placeholders(visible: list[str]) -> list[Problem]:
     return [Problem("placeholder", f"Replace the placeholders with real text: {', '.join(dict.fromkeys(found))}")]
 
 
-def check_spec(markdown: str) -> list[Problem]:
-    """Return what is wrong with a spec, in rule order; an empty list means it can be queued."""
+def _check_paths(lines: list[str], project_dir: Path) -> list[Problem]:
+    """Report each path named in these lines that is not in the project and not marked '(new)'."""
+    problems: dict[str, Problem] = {}  # by normalised path, so that each is reported once
+    for line in lines:
+        for span in _INLINE_CODE.finditer(line):
+            path = span[0][1:-1]
+            if span[1] != "`" or not _PATH.fullmatch(path) or "*" in path:
+                continue
+            if line[span.end() :].lstrip().startswith("(new)"):
+                continue
+            normal = posixpath.normpath(path.replace("\\", "/"))
+            # a Windows path has an anchor for '/x', '\x' and 'C:x', whatever system this runs on
+            if PureWindowsPath(path).anchor or normal.split("/")[0] == "..":
+                message = f"The path '{path}' is outside the project: name files relative to the project folder"
+            elif not os.path.exists(project_dir / normal):
+                message = f"The path '{path}' does not exist in the project: correct it, or write (new) right after it"
+            else:
+                continue
+            problems.setdefault(normal, Problem("missing-path", message))
+    return list(problems.values())
+
+
+def check_spec(markdown: str, project_dir: Path | None = None) -> list[Problem]:
+    """Return what is wrong with a spec, in rule order; an empty list means it can be queued.
+
+    The paths a spec names are only checked when the project folder is given.
+    """
     lines = markdown.splitlines()
     visible = _outside_fences(lines)
     problems = _check_title(lines) + _check_header(visible)
@@ -150,4 +179,8 @@ def check_spec(markdown: str) -> list[Problem]:
     if criteria:
         problems += _check_criteria(items)
 
-    return problems + _check_vague(items) + _check_placeholders(visible)
+    problems += _check_vague(items) + _check_placeholders(visible)
+    if project_dir is not None:
+        numbers = sections.get("scope", []) + sections.get("do not touch", [])
+        problems += _check_paths([visible[number] for number in numbers], project_dir)
+    return problems

@@ -106,6 +106,25 @@ def test_a_repair_without_a_spec_keeps_the_original_draft(store, conversation, a
     assert outcome.problems == store.draft(conversation).problems != ()
 
 
+def test_the_repair_is_told_the_missing_paths(store, conversation, tmp_path):
+    asked = []
+
+    def repair(problem_text):
+        asked.append(problem_text)
+        return spec(GOOD)
+
+    missing = GOOD.replace("- `greet.py`", "- `greet.py` and `lib/names.py`")
+    outcome = handle_reply(
+        spec(missing), conversation_id=conversation, store=store, repair=repair, project_dir=tmp_path
+    )
+
+    assert len(asked) == 1
+    assert "'greet.py'" in asked[0] and "'lib/names.py'" in asked[0]
+    # the repaired spec is checked against the project too
+    assert len(outcome.problems) == 1 and "'greet.py'" in outcome.problems[0]
+    assert store.draft(conversation).problems == outcome.problems
+
+
 def test_chat_is_returned_and_nothing_is_saved(store, conversation):
     outcome = handle("Hello there.", store, conversation)
     assert (outcome.kind, outcome.items, outcome.markdown, outcome.problems) == ("chat", (), "", ())

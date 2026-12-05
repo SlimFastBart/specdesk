@@ -104,7 +104,9 @@ def _repair(store: Store, run_turn: TurnRunner, conversation_id: int, problem_te
     return text
 
 
-def _answer(store: Store, run_turn: TurnRunner, conversation_id: int, prompt: str) -> Iterator[str]:
+def _answer(
+    store: Store, run_turn: TurnRunner, conversation_id: int, prompt: str, project_dir: Path | None
+) -> Iterator[str]:
     try:
         text, session_id, cost_usd = yield from _turn(store, run_turn, conversation_id, prompt)
     except ClaudeError as failure:
@@ -120,6 +122,7 @@ def _answer(store: Store, run_turn: TurnRunner, conversation_id: int, prompt: st
         conversation_id=conversation_id,
         store=store,
         repair=lambda problem_text: _repair(store, run_turn, conversation_id, problem_text),
+        project_dir=project_dir,
     )
     if outcome.kind == "questions":
         yield _sse("questions", {"items": outcome.items})
@@ -192,7 +195,8 @@ def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = No
         find(conversation_id)
         store.add_message(conversation_id, "user", body.text)
         # a synchronous generator: the server runs it in a thread, so a blocking turn does not stall other requests
-        return StreamingResponse(_answer(store, run_turn, conversation_id, body.text), media_type="text/event-stream")
+        events = _answer(store, run_turn, conversation_id, body.text, project_dir)
+        return StreamingResponse(events, media_type="text/event-stream")
 
     @app.get("/api/conversations/{conversation_id}/draft")
     def read_draft(conversation_id: int) -> dict:
