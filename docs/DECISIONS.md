@@ -35,3 +35,12 @@ Order is by row id, not by timestamp. `set_session`, like `add_message`, raises 
 `messages` and `session` give an empty result.
 Consequence: store calls run one at a time, which is enough for a single local user. Nothing deletes rows, so ids keep increasing.
 There is no schema version: a later change to a table needs its own migration.
+
+## 7. A turn is saved only when it succeeds, its usage always
+Context: the HTTP API streams an answer while `claude` runs, and a turn can fail after it has produced text and spent money.
+Decision: the assistant message and the session id are saved after the runner finishes without error. A `result` marked
+`is_error` counts as a failure like `ClaudeError`: `event: error`, nothing saved but the user message. A turn without text
+saves no assistant message. Usage rows are written when the turn ends, however it ends, with the turn's cost on its last row;
+a turn with a cost but no usage event repeats the latest known windows.
+Consequence: a failed turn leaves a user message without an answer, and the next message resumes the last successful session.
+A turn that fails before its `result` event adds no cost, because the cost is only known from that event.
