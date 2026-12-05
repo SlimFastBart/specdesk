@@ -276,3 +276,11 @@ Run button.
 Decision: Run shows only for status `todo` (without case) and verdict `null`.
 Consequence: this narrows the rule in entry 26. A task with any verdict, also `RED`, cannot be started again from the
 panel.
+
+## 32. GitHub issues are read through gh
+Context: phase 4 turns a GitHub issue into a task, and specdesk should hold no token.
+Decision: `specdesk/github.py` runs the installed `gh` in the project folder, which also picks the repository. It only
+lists open issues and views one. Every failure is a `GithubError` with reason `gh-missing`, `gh-failed` or `bad-output`.
+An item without `url` is `bad-output` too, and a `null` body or labels counts as missing.
+Consequence: sign-in and repository detection are left to `gh`. The call has no timeout, so a `gh` that hangs blocks its
+caller.
