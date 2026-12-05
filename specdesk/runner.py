@@ -23,10 +23,14 @@ def build_argv(
     system_prompt: str | None = None,
     allowed_tools: Sequence[str] = (),
     disallowed_tools: Sequence[str] = (),
+    tools: Sequence[str] | None = None,
 ) -> list[str]:
     argv = [*base, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
     if system_prompt is not None:
         argv += ["--append-system-prompt", system_prompt]
+    if tools is not None:
+        # the only tools the model gets; without MCP servers from the user's settings
+        argv += ["--tools", ",".join(tools), "--strict-mcp-config"]
     if allowed_tools:
         argv += ["--allowedTools", *allowed_tools]
     if disallowed_tools:
@@ -46,6 +50,7 @@ def run_turn(
     system_prompt: str | None = None,
     allowed_tools: Sequence[str] = (),
     disallowed_tools: Sequence[str] = (),
+    tools: Sequence[str] | None = None,
 ) -> Iterator[StreamEvent]:
     """Yield the events of one turn as they arrive; raise ClaudeError if the turn fails."""
     executable = shutil.which(base[0])
@@ -53,7 +58,7 @@ def run_turn(
         raise ClaudeError(f"command not found: {base[0]}")
     # absolute, because a relative hit would otherwise depend on `cwd`
     command = [os.path.abspath(executable), *base[1:]]
-    argv = build_argv(command, resume, system_prompt, allowed_tools, disallowed_tools)
+    argv = build_argv(command, resume, system_prompt, allowed_tools, disallowed_tools, tools)
     deadline = time.monotonic() + timeout
     try:
         process = subprocess.Popen(
