@@ -88,3 +88,15 @@ The repair turn of a draft resumes the same session with the intake prompt. Its 
 and cost are recorded, but `done` reports only the cost of the visible turn. A failed repair leaves the session as it was.
 Consequence: an older or rejected draft is approved only by asking for the spec again. `--project` defaults to the current
 directory, so approving writes there unless told otherwise.
+
+## 13. The page shows one draft, and the start script keeps the caller's directory
+Context: the page has to show questions and drafts, and `python -m specdesk` finds the package only from the repository,
+while the start script is meant to be called for another project.
+Decision: the spec panel holds the newest draft of the open conversation and closes after approval or rejection; the written
+path stays in the status area. Errors of Approve and Reject go to that area, all others into the message list. After a
+request that did not reach the server, the page skips its follow-up refresh. "Send answers" leaves the message box
+untouched and does nothing while every answer is empty. `scripts/start.ps1` runs `python -m specdesk` through
+`uv run --project <repository>` with `PYTHONPATH` set to the repository, and does not change directory.
+Consequence: question forms are not rebuilt when a conversation is reopened; the questions are then plain text and are
+answered in the message box. `specdesk.db` and the directory `claude` runs in follow where the script is called from, so
+another directory shows other conversations.
