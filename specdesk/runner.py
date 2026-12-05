@@ -17,8 +17,10 @@ class ClaudeError(Exception):
     """A turn that could not be started or did not finish properly."""
 
 
-def build_argv(base: Sequence[str], resume: str | None) -> list[str]:
+def build_argv(base: Sequence[str], resume: str | None, system_prompt: str | None = None) -> list[str]:
     argv = [*base, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+    if system_prompt is not None:
+        argv += ["--append-system-prompt", system_prompt]
     if resume is not None:
         argv += ["--resume", resume]
     return argv
@@ -31,13 +33,14 @@ def run_turn(
     resume: str | None = None,
     cwd: Path | None = None,
     timeout: float = 300.0,
+    system_prompt: str | None = None,
 ) -> Iterator[StreamEvent]:
     """Yield the events of one turn as they arrive; raise ClaudeError if the turn fails."""
     executable = shutil.which(base[0])
     if executable is None:
         raise ClaudeError(f"command not found: {base[0]}")
     # absolute, because a relative hit would otherwise depend on `cwd`
-    argv = build_argv([os.path.abspath(executable), *base[1:]], resume)
+    argv = build_argv([os.path.abspath(executable), *base[1:]], resume, system_prompt)
     deadline = time.monotonic() + timeout
     try:
         process = subprocess.Popen(

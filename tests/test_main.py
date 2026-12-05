@@ -7,7 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 import specdesk.__main__ as start
+from specdesk.intake import INTAKE_PROMPT
 from specdesk.store import Store
+from specdesk.stream import StreamEvent
 
 # answers with the arguments it got and the directory it runs in
 FAKE_CLAUDE = """\
@@ -65,9 +67,31 @@ def test_main_defaults(tmp_path, monkeypatch, capsys):
     assert start.main([], serve=serve) == 0
 
     assert served == [("127.0.0.1", 8000)]
-    assert turns == [{"base": ["claude"], "resume": None, "cwd": Path.cwd()}]
+    assert turns == [{"base": ["claude"], "resume": None, "cwd": Path.cwd(), "system_prompt": INTAKE_PROMPT}]
     assert (tmp_path / "specdesk.db").is_file()
     assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("options, project", [([], "."), (["--project", "target"], "target")])
+def test_main_writes_approved_specs_into_the_project(tmp_path, monkeypatch, options, project):
+    monkeypatch.chdir(tmp_path)
+    spec = (
+        "<spec>\n# Task 001: greet\n\nStatus: todo   Depends on: none   Model: sonnet   Turns: 60\n\n"
+        "## Goal\nGreet.\n## Scope\n- greet.py\n## Do not touch\n- the rest\n"
+        "## Acceptance criteria\n1. It greets.\n2. It returns.\n## Tests\nOne each.\n</spec>"
+    )
+    monkeypatch.setattr(start, "run_turn", lambda prompt, **options: iter([StreamEvent("text", text=spec)]))
+
+    def serve(app, host, port):
+        with TestClient(app) as client:
+            conversation = client.post("/api/conversations").json()["id"]
+            client.post(f"/api/conversations/{conversation}/messages", json={"text": "hi"})
+            response = client.post(f"/api/conversations/{conversation}/draft/approve", json={"draft_id": 1})
+            assert response.status_code == 200, response.text
+
+    assert start.main(options, serve=serve) == 0
+
+    assert (tmp_path / project / "Docs" / "Tasks" / "001-greet.md").is_file()
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.5"])
@@ -91,5 +115,5 @@ def test_help_runs_as_a_module_and_names_the_model_access():
     text = " ".join(done.stdout.split())
     assert "signed-in `claude`" in text
     assert "no API key" in text
-    for option in ("--host", "--port", "--db", "--claude-cmd", "--cwd"):
+    for option in ("--host", "--port", "--db", "--claude-cmd", "--cwd", "--project"):
         assert option in text
