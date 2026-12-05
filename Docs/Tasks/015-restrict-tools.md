@@ -9,7 +9,7 @@ Task 012 blocks a list of tools by name, which leaves others open (`PowerShell`,
 - `specdesk/runner.py`: `build_argv` and `run_turn` get `tools: Sequence[str] | None = None`; when it is not `None`, `--tools` followed by the names joined with commas as ONE argument is added, together with `--strict-mcp-config`, placed after the system prompt argument and before `--resume`
 - `specdesk/intake.py`: keep `READ_ONLY_TOOLS`; `BLOCKED_TOOLS` stays as a second layer
 - `specdesk/__main__.py`: the real runner is built with `tools=READ_ONLY_TOOLS`
-- `tests/test_runner.py`, `tests/test_intake.py`, `tests/test_main.py`: new and updated tests
+- `tests/test_runner.py`, `tests/test_intake.py`, `tests/test_main.py`, `tests/test_api_intake.py`: new and updated tests (including existing assertions on the argument list that the new arguments change)
 - `docs/DECISIONS.md`: append an entry for the restriction (project rule)
 
 ## Do not touch
