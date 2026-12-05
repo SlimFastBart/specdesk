@@ -211,3 +211,12 @@ and build with the `npm` found on `PATH`. The first non-zero exit code ends the 
 prints a `panel:` line and fails; the script installs nothing.
 Consequence: every checkout that is verified, a fresh worktree too, needs Node.js and `npm ci` in `panel/`, also for a task
 that changes only Python.
+
+## 25. The panel calls the server through one typed module
+Context: the panel reads the queue from the server, and its parts need one way to do that and to report a failure.
+Decision: `panel/src/api.ts` is the only place in the panel that calls `fetch`. `createApi` takes the fetch function,
+so tests inject a fake one. Every failed request throws `ApiError`: a status of 400 or more carries the server's `detail`
+text, else the status text; a rejected fetch has status 0 and `server not reachable`. The types in `panel/src/types.ts`
+are written by hand after `specdesk/api.py`.
+Consequence: a changed route needs the types changed too, and no test notices a mismatch. A successful answer is not
+checked against its type; one that is not JSON throws the parser's error instead of `ApiError`.
