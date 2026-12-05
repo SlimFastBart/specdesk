@@ -26,3 +26,8 @@ Gate check (manual, real claude): two messages in one conversation through the b
 - [x] Intake in the API: draft, approve and reject (task 009)
 - [ ] Intake page and start script (task 010)
 
+
+## Phase 1 gate check (manual, real claude, 2026-12-05)
+
+A vague Polish sentence (search notes by tag) got three clarifying questions; after the answers the model wrote a spec that passed the checker with no problems; approving it wrote Docs/Tasks/001-search-notes-by-tag-in-notes-qa.md and spec-forge reads its header (Turns 60). A second sentence produced a spec directly, shown with Approve and Reject in the browser.
+
