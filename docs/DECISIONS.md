@@ -249,3 +249,12 @@ until the next successful load.
 Consequence: one failing route freezes the whole panel; without a project folder it shows only the error, not the usage.
 A load that never answers stops the polling until the page is reloaded. A message from Run can vanish quickly when a load
 is already under way. The countdown moves once per successful load.
+
+## 29. The server serves the built panel
+Context: the chat and the panel should be reachable at one address, and the panel's build output is not there in a fresh
+checkout.
+Decision: `create_app` takes `panel_dir` and mounts it at `/panel` as static files only when it holds an `index.html`.
+`python -m specdesk` passes `panel/dist` of the repository, found from the package's own location, not from the current
+directory. The chat page always links to `/panel/`.
+Consequence: without a build the app starts as before and the link answers 404. The check runs once at start, so a first
+build needs a restart. An installation without the repository around the package has no panel.

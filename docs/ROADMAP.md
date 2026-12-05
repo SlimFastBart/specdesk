@@ -51,4 +51,4 @@ Server started with `--project` on specdesk itself. `/api/context` returned the 
 - [x] Job history, duration and chat cost (task 019)
 - [ ] Verify script for the server and the panel (task 020)
 - [x] Panel API client, task table, status bar, app with polling (tasks 021 to 024)
-- [ ] The server serves the built panel (task 025)
+- [x] The server serves the built panel (task 025)

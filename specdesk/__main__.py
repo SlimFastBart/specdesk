@@ -15,6 +15,7 @@ from specdesk.store import Store
 from specdesk.stream import StreamEvent
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+PANEL_DIR = Path(__file__).resolve().parent.parent / "panel" / "dist"
 
 
 def main(argv: list[str] | None = None, serve: Callable[..., None] = uvicorn.run) -> int:
@@ -60,7 +61,7 @@ def main(argv: list[str] | None = None, serve: Callable[..., None] = uvicorn.run
 
     store = Store(args.db)
     try:
-        serve(create_app(store, turn, args.project), host=args.host, port=args.port)
+        serve(create_app(store, turn, args.project, panel_dir=PANEL_DIR), host=args.host, port=args.port)
     finally:
         store.close()
     return 0
