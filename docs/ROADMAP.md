@@ -31,3 +31,10 @@ Gate check (manual, real claude): two messages in one conversation through the b
 
 A vague Polish sentence (search notes by tag) got three clarifying questions; after the answers the model wrote a spec that passed the checker with no problems; approving it wrote Docs/Tasks/001-search-notes-by-tag-in-notes-qa.md and spec-forge reads its header (Turns 60). A second sentence produced a spec directly, shown with Approve and Reject in the browser.
 
+## Phase 2
+
+- [x] Bounded project summary (task 011)
+- [x] Read-only access to the project for the intake model (task 012)
+- [x] Path check: a draft names only paths that exist or are marked new (task 013)
+- [x] Project context in every turn and on the page (task 014)
+

@@ -26,7 +26,8 @@
   #spec-panel { max-height: 50vh; overflow-y: auto; padding: .75rem; border-top: 1px solid #8886; }
   #spec-text { margin: 0 0 .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   #spec-problems { color: #d33; margin-bottom: .5rem; }
-  #status { padding: 0 .75rem; overflow-wrap: anywhere; }
+  #status, #project { padding: 0 .75rem; overflow-wrap: anywhere; }
+  #project { font-size: .85rem; opacity: .8; }
   #usage { padding: .35rem .75rem; border-top: 1px solid #8886; font-size: .85rem; opacity: .8; }
 </style>
 </head>
@@ -44,6 +45,7 @@
     <button id="reject" type="button">Reject</button>
   </section>
   <div id="status" role="status"></div>
+  <div id="project"></div>
   <form id="form">
     <textarea id="input" rows="3" placeholder="Message (Enter sends, Shift+Enter adds a line)" aria-label="Message"></textarea>
     <button id="send" type="submit">Send</button>
@@ -159,6 +161,16 @@ async function refreshUsage() {
   showUsage(await getJson(fetch("/api/usage")));
 }
 
+async function refreshContext() {
+  const response = await reached(fetch("/api/context"));
+  if (response.status === 404) {
+    byId("project").textContent = "";
+    return;  // the server has no project folder
+  }
+  const context = await (await checked(response)).json();
+  byId("project").textContent = `Project: ${context.project} · tests: ${context.test_command ?? "none"} · next: ${context.next_number}`;
+}
+
 async function refreshConversations() {
   const conversations = await getJson(fetch("/api/conversations"));
   list.replaceChildren(...conversations.map((conversation) => {
@@ -230,6 +242,7 @@ async function run(action, report = (text) => addMessage("error", text)) {
   try {
     await refreshConversations();
     await refreshUsage();
+    await refreshContext();
   } catch (error) {
     addMessage("error", error.message);
   }
