@@ -74,14 +74,19 @@ def detect_test_command(project_dir: Path) -> str | None:
     return None
 
 
+def next_task_number(project_dir: Path) -> str:
+    """The number the next approved draft gets, as three digits; folders do not count."""
+    entries = _entries(project_dir / "Docs" / "Tasks")
+    matches = (_SPEC_NUMBER.match(name) for name, is_dir in entries if not is_dir)
+    return f"{max((int(match[1]) for match in matches if match), default=0) + 1:03d}"
+
+
 def _specs(project_dir: Path) -> list[str]:
     names = [name for name, is_dir in _entries(project_dir / "Docs" / "Tasks") if not is_dir]
     lines = names[:MAX_SPECS] or ["none"]
     if len(names) > MAX_SPECS:
         lines.append(f"... {len(names) - MAX_SPECS} more")
-    # counted the same way as the number an approved draft gets
-    numbers = [int(match[1]) for match in map(_SPEC_NUMBER.match, names) if match]
-    return lines + [f"Next number: {max(numbers, default=0) + 1:03d}"]
+    return lines + [f"Next number: {next_task_number(project_dir)}"]
 
 
 def _cut(body: str, room: int) -> str:

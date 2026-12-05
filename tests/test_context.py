@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from specdesk.context import detect_test_command, project_summary
+from specdesk.context import detect_test_command, next_task_number, project_summary
 
 
 def make(root: Path, *names: str) -> Path:
@@ -97,6 +97,17 @@ def test_specs_are_listed_with_the_next_number(tmp_path):
         "... 4 more",
         "Next number: 042",
     ]
+
+
+def test_the_next_task_number_follows_the_highest_spec_file(tmp_path):
+    assert next_task_number(tmp_path) == "001"
+    make(tmp_path, "Docs/Tasks/")
+    assert next_task_number(tmp_path) == "001"
+
+    make(tmp_path, "Docs/Tasks/002-b.md", "Docs/Tasks/015-a.md", "Docs/Tasks/020-folder.md/")
+
+    assert next_task_number(tmp_path) == "016"
+    assert section(project_summary(tmp_path), "Specs")[-1] == "Next number: 016"
 
 
 def test_rules_are_the_first_40_lines_of_claude_md(tmp_path):

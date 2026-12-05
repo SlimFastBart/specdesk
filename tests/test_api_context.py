@@ -92,12 +92,16 @@ def test_context_has_a_null_test_command_when_none_is_detected(store, runner, pr
         assert client.get("/api/context").json()["test_command"] is None
 
 
-def test_context_next_number_is_the_one_of_the_summary(store, runner, project):
-    # a folder is not a spec: the summary does not count it
-    (project / "Docs" / "Tasks" / "020-folder").mkdir()
+def test_the_page_the_summary_and_an_approval_use_the_same_number(store, runner, project):
+    # a folder is not a spec: nothing counts it
+    (project / "Docs" / "Tasks" / "020-folder.md").mkdir()
     with client_for(store, runner, project) as client:
+        conversation = client.post("/api/conversations", json={}).json()["id"]
+        draft = store.save_draft(conversation, "# Task 001: export\n", [])
         number = client.get("/api/context").json()["next_number"]
-    assert f"Next number: {number}" in project_summary(project)
+        assert f"Next number: {number}" in project_summary(project)
+        approved = client.post(f"/api/conversations/{conversation}/draft/approve", json={"draft_id": draft})
+    assert approved.json()["number"] == number == "008"
 
 
 @pytest.mark.parametrize("folder", [None, "missing"])

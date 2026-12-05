@@ -1,0 +1,126 @@
+"""Read the task list and the agent state of a spec-forge project from its files; nothing is written."""
+
+import json
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+_SPEC_NAME = re.compile(r"([0-9]{3,})-(.+)\.md")
+_TITLE = re.compile(r"# Task [0-9]{3,}:(.*)")
+_HEADER = re.compile(r"(?:Status|Depends on|Model|Turns):")
+_FIELD = re.compile(r"(Status|Depends on|Model|Turns):")
+_VERDICT = re.compile(r"^Verdict:[ \t]*([A-Z]+(?:-[A-Z]+)*)(?![\w-])", re.MULTILINE)
+_AGENT_LINE = re.compile(r"(\S+)\s+(?:RUNNING\s+([0-9]{3,})|DONE\s+([0-9]{3,})\s+([\w-]+)(?:\s.*)?)")
+
+
+@dataclass(frozen=True)
+class Task:
+    number: str
+    slug: str
+    title: str
+    status: str
+    model: str
+    turns: int | None
+    depends_on: str
+    verdict: str | None
+    started: str | None
+    finished: str | None
+
+
+@dataclass(frozen=True)
+class AgentState:
+    state: str  # running, idle or unknown
+    job: str | None
+    time: str | None
+    outcome: str | None
+
+
+def _read(path: Path) -> str:
+    """Return the text of a file, or "" when it is missing or cannot be read; bad bytes are replaced."""
+    try:
+        return path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return ""
+
+
+def _spec_files(folder: Path) -> list[tuple[str, str, str]]:
+    """The specs of a folder as (number, slug, file name), sorted by number."""
+    found = []
+    try:
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                match = _SPEC_NAME.fullmatch(entry.name)
+                try:
+                    if match and entry.is_file():
+                        found.append((match[1], match[2], entry.name))
+                except OSError:
+                    continue
+    except OSError:
+        return []
+    return sorted(found, key=lambda spec: (int(spec[0]), spec[1]))
+
+
+def _header(lines: list[str]) -> dict[str, str]:
+    """The fields of the header line, which stands before the first section."""
+    for line in lines:
+        if line.startswith("## "):
+            break
+        if _HEADER.match(line):
+            parts = _FIELD.split(line)
+            return {name: value.strip() for name, value in zip(parts[1::2], parts[2::2])}
+    return {}
+
+
+def _job_times(project_dir: Path) -> dict[tuple[str, str], str]:
+    """The time of the last event of every (job, event name); lines that cannot be understood are skipped."""
+    times = {}
+    for line in _read(project_dir / ".spec-forge" / "events.jsonl").split("\n"):
+        try:
+            record = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        job, event, time = (record.get(key) for key in ("job", "event", "time"))
+        if all(isinstance(value, str) for value in (job, event, time)):
+            times[job, event] = time
+    return times
+
+
+def list_tasks(project_dir: Path) -> list[Task]:
+    """One task per spec in Docs/Tasks, sorted by number, with its report's verdict and its job's times."""
+    folder = project_dir / "Docs" / "Tasks"
+    times = _job_times(project_dir)
+    tasks = []
+    for number, slug, name in _spec_files(folder):
+        lines = _read(folder / name).splitlines()
+        title = _TITLE.match(lines[0]) if lines else None
+        header = _header(lines)
+        turns = header.get("Turns", "")
+        verdict = _VERDICT.search(_read(project_dir / "Docs" / "Reports" / f"{number}.md"))
+        tasks.append(
+            Task(
+                number=number,
+                slug=slug,
+                title=(title[1].strip() if title else "") or slug,
+                status=header.get("Status", ""),
+                model=header.get("Model", ""),
+                turns=int(turns) if re.fullmatch(r"[0-9]{1,9}", turns) else None,
+                depends_on=header.get("Depends on", ""),
+                verdict=verdict[1] if verdict else None,
+                started=times.get((number, "job_started")),
+                finished=times.get((number, "job_finished")),
+            )
+        )
+    return tasks
+
+
+def agent_state(project_dir: Path) -> AgentState:
+    """What the last line of the agent's status file says; unknown when it says neither running nor done."""
+    lines = _read(project_dir / ".spec-forge" / "agent_status.txt").strip().split("\n")
+    match = _AGENT_LINE.fullmatch(lines[-1].strip())
+    if match is None:
+        return AgentState("unknown", None, None, None)
+    time, running, done, outcome = match.groups()
+    return AgentState("running" if running else "idle", running or done, time, outcome)
