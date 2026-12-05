@@ -220,3 +220,12 @@ text, else the status text; a rejected fetch has status 0 and `server not reacha
 are written by hand after `specdesk/api.py`.
 Consequence: a changed route needs the types changed too, and no test notices a mismatch. A successful answer is not
 checked against its type; one that is not JSON throws the parser's error instead of `ApiError`.
+
+## 26. The task table only shows what it is given
+Context: the panel shows the queue with a Run button per task; loading and refreshing the data is not the table's job.
+Decision: `TaskTable` gets tasks, runs, `agentBusy` and `onRun` as props; it does not fetch and keeps no state. A task's
+duration is that of the first run of its job in `runs`, which the server sends latest start first. Run shows only for
+status `todo`. Status and verdict chips take their class from the value; the styles are plain CSS in `styles.css`.
+Consequence: runs in another order would show the wrong duration. The server sends only the latest 20 runs, so older tasks
+show `-`. A status or verdict without its own colour gets the grey chip. A second click before `agentBusy` turns true
+calls `onRun` again.
