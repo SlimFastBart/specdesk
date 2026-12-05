@@ -166,3 +166,12 @@ and approval all use it.
 Consequence: this replaces the notes in entry 17 about the private function and the differing numbers. A folder named
 like a spec no longer raises the number of an approval. When `Docs/Tasks` cannot be listed, the number is `001` instead of
 an error; an approval still never overwrites a file.
+
+## 20. The queue is served as JSON, and a task is looked up in the list
+Context: the panel needs the queue of the connected project. A task number arrives in the URL and leads to files.
+Decision: `GET /api/tasks`, `GET /api/tasks/{number}` and `GET /api/agent` return what `queue.py` reads, and answer 404
+without a project folder. One task is found only for a number of exactly three digits, by looking it up in `list_tasks`;
+the paths of its spec and report are built from the task found. Both texts are read as UTF-8, a byte order mark is
+dropped, and bad bytes are replaced. An unreadable spec is `""`, a missing or unreadable report `null`.
+Consequence: a task numbered 1000 or higher is in the list but cannot be read on its own. When two specs share a number,
+the first by slug is returned. Reading one task reads every spec in the folder.
