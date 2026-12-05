@@ -19,3 +19,11 @@ Consequence: the suite is fast and free; the feasibility of the real tool is cov
 Context: the output of `claude -p` mixes the events we need with noise (hooks, other message types), and its format is not ours to control.
 Decision: `parse_line` never raises; unknown or invalid lines give `None`, and a field of the wrong type takes its default.
 Consequence: a format change in the tool shows up as missing text or usage, not as a crash, so callers must handle a turn that ends without them.
+
+## 5. A turn is a blocking generator with helper threads and a hard deadline
+Context: events must arrive while `claude` runs, a full pipe must not stall it, and a hung turn must end on Windows and POSIX.
+Decision: `run_turn` is synchronous; threads write stdin, read stdout into a queue and drain stderr. The loop waits on the queue
+until the deadline, then kills the process tree (`taskkill /T` on Windows, its own process group elsewhere). A caller that
+closes the generator early kills the tree too.
+Consequence: async callers must run it in a thread. The deadline includes time the caller spends between events. On Windows,
+a child left behind by a `claude` that has already exited cannot be found by `taskkill`: the turn times out, the child survives.
