@@ -238,3 +238,14 @@ the reset are rounded up. The 5-hour meter is marked from the unrounded value 0.
 A running agent without a job shows `unknown`.
 Consequence: the countdown moves only when the caller passes a new `now`. A value just under 0.8 can read `80%` without the
 mark.
+
+## 28. The panel polls, one load at a time
+Context: the panel has to follow a queue that changes outside it, without piling up requests on a slow server.
+Decision: `usePolling` loads at start and every 5 seconds. A tick during a load is skipped; a `refresh` during a load runs
+one more load after it, so the refresh after Run never settles for data read before the task was queued. `App` loads
+tasks, agent, history and usage together and takes all four or none. The status bar and the table appear after the first
+successful load; later failures keep the last data under an alert. A failed Run does not refresh, so its message stays
+until the next successful load.
+Consequence: one failing route freezes the whole panel; without a project folder it shows only the error, not the usage.
+A load that never answers stops the polling until the page is reloaded. A message from Run can vanish quickly when a load
+is already under way. The countdown moves once per successful load.
