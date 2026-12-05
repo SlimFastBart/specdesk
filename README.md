@@ -15,6 +15,19 @@ Single-user and local by design: it runs on your machine and uses your own signe
 
 Needs `uv` and a signed-in `claude`.
 
-Options: `--host`, `--port`, `--db` (SQLite file, default `specdesk.db`), `--claude-cmd` (default `claude`) and
-`--cwd` (directory `claude` runs in). `--claude-cmd` is split like a POSIX shell line, so on Windows write paths in it
-with forward slashes.
+Options: `--host`, `--port`, `--db` (SQLite file, default `specdesk.db`), `--claude-cmd` (default `claude`),
+`--cwd` (directory `claude` runs in) and `--project` (project that approved specs are written to, default current).
+`--claude-cmd` is split like a POSIX shell line, so on Windows write paths in it with forward slashes.
+
+On Windows, this starts the server for a project (defaults: the current directory and port 8000):
+
+    path\to\specdesk\scripts\start.ps1 -Project C:\path\to\project -Port 8000
+
+`specdesk.db` is created in, and `claude` runs in, the directory you call the script from.
+
+## Intake
+
+1. Type one sentence about what you want.
+2. If questions come back, fill in the answers and press "Send answers".
+3. A spec draft opens in a panel, with any problems the check found. Approve is available when there are none.
+4. Approve writes the spec to `<project>/Docs/Tasks/NNN-<slug>.md`; Reject discards the draft.

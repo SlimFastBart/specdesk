@@ -18,3 +18,11 @@ One sentence in a web chat becomes a spec, a queued task and a report. Estimates
 
 Gate check (manual, real claude): two messages in one conversation through the browser page streamed piece by piece; the second answer remembered the first; the status line showed the 5-hour usage (41%) and the total cost.
 
+## Phase 1
+
+- [x] Intake protocol: questions, a spec or plain talk (task 006)
+- [x] Spec check before a spec is queued (task 007)
+- [x] Drafts with one repair (task 008)
+- [x] Intake in the API: draft, approve and reject (task 009)
+- [ ] Intake page and start script (task 010)
+

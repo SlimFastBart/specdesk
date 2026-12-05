@@ -22,6 +22,11 @@
   textarea { flex: 1; resize: vertical; font: inherit; padding: .5rem; }
   button { font: inherit; padding: .4rem .9rem; cursor: pointer; }
   button:disabled { cursor: default; }
+  .assistant input { display: block; width: 30rem; max-width: 100%; font: inherit; padding: .3rem; margin: .25rem 0 .5rem; }
+  #spec-panel { max-height: 50vh; overflow-y: auto; padding: .75rem; border-top: 1px solid #8886; }
+  #spec-text { margin: 0 0 .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #spec-problems { color: #d33; margin-bottom: .5rem; }
+  #status { padding: 0 .75rem; overflow-wrap: anywhere; }
   #usage { padding: .35rem .75rem; border-top: 1px solid #8886; font-size: .85rem; opacity: .8; }
 </style>
 </head>
@@ -32,6 +37,13 @@
 </nav>
 <main>
   <div id="messages" aria-live="polite"></div>
+  <section id="spec-panel" aria-label="Spec draft" hidden>
+    <pre id="spec-text"></pre>
+    <ul id="spec-problems"></ul>
+    <button id="approve" type="button">Approve</button>
+    <button id="reject" type="button">Reject</button>
+  </section>
+  <div id="status" role="status"></div>
   <form id="form">
     <textarea id="input" rows="3" placeholder="Message (Enter sends, Shift+Enter adds a line)" aria-label="Message"></textarea>
     <button id="send" type="submit">Send</button>
@@ -45,7 +57,12 @@ const send = byId("send");
 const messages = byId("messages");
 const list = byId("conversations");
 const newButton = byId("new");
+const specPanel = byId("spec-panel");
+const approve = byId("approve");
+const reject = byId("reject");
+const UNREACHABLE = "Server not reachable. Start it with python -m specdesk";
 
+let openDraft = null;  // the draft shown in the spec panel
 let current = null;  // id of the open conversation; null until the first message of a new one
 let busy = false;    // one request at a time, so an answer cannot land in another conversation
 let fiveHour = null;
@@ -70,13 +87,72 @@ function showUsage(data) {
   byId("usage").textContent = `5-hour usage: ${percent} · total cost: ${cost}`;
 }
 
+function addQuestions(items) {
+  const questions = document.createElement("ol");
+  const fields = items.map((text) => {
+    const field = document.createElement("input");
+    const label = document.createElement("label");
+    label.textContent = text;
+    label.append(field);
+    const item = document.createElement("li");
+    item.append(label);
+    questions.append(item);
+    return field;
+  });
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Send answers";
+  button.disabled = busy;
+  button.onclick = () => {
+    if (fields.every((field) => !field.value.trim())) return;
+    const answers = fields.map((field, index) => `${index + 1}. ${field.value.trim()}`).join("\n");
+    run(() => sendMessage(answers));
+  };
+  const element = document.createElement("div");
+  element.className = "message assistant";
+  element.append(questions, button);
+  messages.append(element);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function showStatus(text) {
+  byId("status").textContent = text;
+}
+
+function showDraft(draft) {
+  openDraft = draft;
+  byId("spec-text").textContent = draft.markdown;
+  byId("spec-problems").replaceChildren(...draft.problems.map((problem) => {
+    const item = document.createElement("li");
+    item.textContent = problem;
+    return item;
+  }));
+  byId("spec-problems").hidden = draft.problems.length === 0;
+  specPanel.hidden = false;
+  showStatus("");
+  setBusy(busy);
+}
+
+function hideDraft() {
+  openDraft = null;
+  specPanel.hidden = true;
+}
+
+// fetch rejects only when no response arrived; the browser's own words for that say little
+function reached(request) {
+  return Promise.resolve(request).catch(() => {
+    throw new Error(UNREACHABLE);
+  });
+}
+
 async function checked(response) {
-  if (!response.ok) throw new Error(`request failed with status ${response.status}`);
-  return response;
+  if (response.ok) return response;
+  const body = await response.json().catch(() => ({}));
+  throw new Error(typeof body.detail === "string" ? body.detail : `request failed with status ${response.status}`);
 }
 
 async function getJson(request) {
-  return (await checked(await request)).json();
+  return (await checked(await reached(request))).json();
 }
 
 async function refreshUsage() {
@@ -103,23 +179,54 @@ async function openConversation(id) {
   const conversation = await getJson(fetch(`/api/conversations/${id}`));
   current = id;
   messages.replaceChildren();
+  hideDraft();
+  showStatus("");
   for (const message of conversation.messages) addMessage(message.role, message.text);
+  await loadDraft(id);
+}
+
+async function loadDraft(id) {
+  const response = await reached(fetch(`/api/conversations/${id}/draft`));
+  if (response.status === 404) return;  // no draft yet
+  const draft = await (await checked(response)).json();
+  if (draft.status === "draft") showDraft(draft);
+}
+
+async function approveDraft() {
+  showStatus("");
+  const written = await getJson(fetch(`/api/conversations/${current}/draft/approve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ draft_id: openDraft.id }),
+  }));
+  hideDraft();
+  showStatus(`Spec written to ${written.path}`);
+}
+
+async function rejectDraft() {
+  showStatus("");
+  await getJson(fetch(`/api/conversations/${current}/draft/reject`, { method: "POST" }));
+  hideDraft();
 }
 
 function setBusy(value) {
   busy = value;
-  for (const button of [send, newButton, ...list.querySelectorAll("button")]) button.disabled = value;
+  const buttons = [send, newButton, reject, ...list.querySelectorAll("button"), ...messages.querySelectorAll("button")];
+  for (const button of buttons) button.disabled = value;
+  if (openDraft !== null) approve.disabled = busy || openDraft.problems.length > 0;
 }
 
-async function run(action) {
+async function run(action, report = (text) => addMessage("error", text)) {
   if (busy) return;
   setBusy(true);
   try {
     await action();
   } catch (error) {
-    addMessage("error", error.message);
+    report(error.message);
+    if (error.message === UNREACHABLE) return;  // the refresh would only fail again
+  } finally {
+    setBusy(false);
   }
-  setBusy(false);
   try {
     await refreshConversations();
     await refreshUsage();
@@ -128,8 +235,9 @@ async function run(action) {
   }
 }
 
-async function sendMessage() {
-  const text = input.value;
+// answers to questions come as an argument and leave what is typed in the box alone
+async function sendMessage(answers) {
+  const text = answers ?? input.value;
   if (!text.trim()) return;
   if (current === null) {
     const created = await getJson(fetch("/api/conversations", {
@@ -140,12 +248,12 @@ async function sendMessage() {
     current = created.id;
     messages.replaceChildren();
   }
-  const response = await checked(await fetch(`/api/conversations/${current}/messages`, {
+  const response = await checked(await reached(fetch(`/api/conversations/${current}/messages`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
-  }));
-  input.value = "";
+  })));
+  if (answers === undefined) input.value = "";
   addMessage("user", text);
   await readAnswer(response);
 }
@@ -172,6 +280,8 @@ async function readAnswer(response) {
         answer.textContent += data.text;
         messages.scrollTop = messages.scrollHeight;
       }
+      if (name === "questions") addQuestions(data.items);
+      if (name === "spec") showDraft({ id: data.draft_id, markdown: data.markdown, problems: data.problems });
       if (name === "usage") showUsage(data);
       if (name === "error") addMessage("error", data.message);
       if (name === "done" || name === "error") ended = true;
@@ -182,19 +292,24 @@ async function readAnswer(response) {
 
 byId("form").onsubmit = (event) => {
   event.preventDefault();
-  run(sendMessage);
+  run(() => sendMessage());
 };
 
 input.onkeydown = (event) => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    run(sendMessage);
+    run(() => sendMessage());
   }
 };
+
+approve.onclick = () => run(approveDraft, showStatus);
+reject.onclick = () => run(rejectDraft, showStatus);
 
 newButton.onclick = () => run(async () => {
   current = null;
   messages.replaceChildren();
+  hideDraft();
+  showStatus("");
   input.focus();
 });
 
