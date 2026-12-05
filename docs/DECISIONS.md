@@ -203,3 +203,11 @@ start, which gives 0 seconds for each finished run.
 Context: the headless builder may run only the verify command, so it cannot run `npm install`. The panel needs Vite, React, TypeScript and Vitest.
 Decision: the skeleton (`panel/package.json`, lock file, Vite and TypeScript config, one placeholder test) was written and checked by hand; the panel's logic and components are built by tasks 020 to 025. `scripts/verify.py` (task 020) runs pytest and then the panel's tests and build.
 Consequence: a fresh checkout needs `npm ci` in `panel/` before the verify command passes. Vitest 3 is used because Vitest 2 types do not match Vite 6.
+
+## 24. One script verifies the server and the panel
+Context: the verify command of spec-forge runs one program without a shell, and the project now has Python and panel tests.
+Decision: the verify command runs `scripts/verify.py`: pytest, then, when `panel/package.json` exists, the panel's tests
+and build with the `npm` found on `PATH`. The first non-zero exit code ends the run. Missing `panel/node_modules` or `npm`
+prints a `panel:` line and fails; the script installs nothing.
+Consequence: every checkout that is verified, a fresh worktree too, needs Node.js and `npm ci` in `panel/`, also for a task
+that changes only Python.

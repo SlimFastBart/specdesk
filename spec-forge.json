@@ -1,6 +1,6 @@
 {
   "name": "specdesk",
-  "verify": "uv run --with pytest --with httpx python -m pytest -q",
+  "verify": "uv run --with pytest --with httpx python scripts/verify.py",
   "builder": "claude",
   "settings": "spec-forge-session.json",
   "git": true,
