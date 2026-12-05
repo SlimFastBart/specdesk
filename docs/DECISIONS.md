@@ -60,3 +60,11 @@ text. Tags inside a Markdown code fence are examples. A complete spec wins over 
 non-empty block is chat. A block ends at its first closing tag outside a fence.
 Consequence: `parse_reply` never fails, so a badly formed answer shows up as chat. A spec that names `</spec>` outside a
 code fence, even in inline code, is cut off there. A question that continues on a second line loses that line.
+
+## 10. The spec check does not judge quoted code
+Context: specs quote the very things the check looks for (`<title>`, `TODO`, the vague words), the repository's own specs included.
+Decision: fenced blocks are ignored by every rule except that they count as a section's body; inline code is ignored by `vague`
+and `placeholder`. A placeholder is `TODO` or `TBD` in capitals, `<...>`, or angle brackets around words, so links and
+comparisons pass. `placeholder` is one problem that lists what was found. Without a `Status:` line, `header`, `turns` and
+`model` are all reported; `criteria` is not reported for a missing or empty section.
+Consequence: a placeholder left inside backticks is not caught, and an HTML tag such as `<br>` outside backticks is flagged.
