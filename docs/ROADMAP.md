@@ -11,7 +11,10 @@ One sentence in a web chat becomes a spec, a queued task and a report. Estimates
 | 4 GitHub | 6 | An issue starts a task and the result comes back as a pull request |
 | 5 Evaluation | 7 | [evalkit](https://github.com/SlimFastBart/evalkit) scores spec quality; a regression blocks a prompt change |
 
-## Phase 0 (in progress)
+## Phase 0 (gate passed 2026-12-05)
 
 - [x] Spike: streaming, session resume and the usage window through `claude -p` (docs/SPIKE-claude-p.md)
 - [x] Stream parser, turn runner, conversation store, HTTP API with server-sent events, plain chat page
+
+Gate check (manual, real claude): two messages in one conversation through the browser page streamed piece by piece; the second answer remembered the first; the status line showed the 5-hour usage (41%) and the total cost.
+
