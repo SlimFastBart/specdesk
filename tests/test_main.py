@@ -1,0 +1,95 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+import specdesk.__main__ as start
+from specdesk.store import Store
+
+# answers with the arguments it got and the directory it runs in
+FAKE_CLAUDE = """\
+import json, os, sys
+sys.stdin.read()
+text = json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd()})
+delta = {"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}}
+print(json.dumps({"type": "stream_event", "event": delta}))
+print(json.dumps({"type": "result", "session_id": "s1", "total_cost_usd": 0.5}))
+"""
+
+
+def test_main_builds_the_app_from_the_options(tmp_path, capsys):
+    script = tmp_path / "fake claude.py"
+    script.write_text(FAKE_CLAUDE, encoding="utf-8")
+    work = tmp_path / "work"
+    work.mkdir()
+    database = tmp_path / "chat.db"
+    served = []
+
+    def serve(app, host, port):
+        served.append((host, port))
+        with TestClient(app) as client:
+            conversation = client.post("/api/conversations").json()["id"]
+            for text in ("one", "two"):
+                client.post(f"/api/conversations/{conversation}/messages", json={"text": text})
+
+    command = f'"{Path(sys.executable).as_posix()}" "{script.as_posix()}" --extra'
+    options = ["--host", "localhost", "--port", "8123", "--db", str(database)]
+    assert start.main([*options, "--claude-cmd", command, "--cwd", str(work)], serve=serve) == 0
+
+    assert served == [("localhost", 8123)]
+    assert capsys.readouterr().err == ""
+    store = Store(database)
+    first, second = [json.loads(m.text) for m in store.messages(1) if m.role == "assistant"]
+    store.close()
+    assert first["argv"][0] == "--extra"
+    assert "--resume" not in first["argv"]
+    assert second["argv"][-2:] == ["--resume", "s1"]
+    assert Path(first["cwd"]).samefile(work)
+
+
+def test_main_defaults(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    turns = []
+    monkeypatch.setattr(start, "run_turn", lambda prompt, **options: turns.append(options) or iter(()))
+    served = []
+
+    def serve(app, host, port):
+        served.append((host, port))
+        with TestClient(app) as client:
+            conversation = client.post("/api/conversations").json()["id"]
+            client.post(f"/api/conversations/{conversation}/messages", json={"text": "hi"})
+
+    assert start.main([], serve=serve) == 0
+
+    assert served == [("127.0.0.1", 8000)]
+    assert turns == [{"base": ["claude"], "resume": None, "cwd": Path.cwd()}]
+    assert (tmp_path / "specdesk.db").is_file()
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.5"])
+def test_main_warns_about_a_host_that_is_not_local(tmp_path, capsys, host):
+    served = []
+
+    start.main(["--host", host, "--db", str(tmp_path / "chat.db")], serve=lambda app, host, port: served.append(host))
+
+    assert served == [host]
+    assert "local single-user use" in capsys.readouterr().err
+
+
+def test_help_runs_as_a_module_and_names_the_model_access():
+    root = Path(__file__).parents[1]
+
+    done = subprocess.run(
+        [sys.executable, "-m", "specdesk", "--help"], cwd=root, capture_output=True, text=True, timeout=60
+    )
+
+    assert done.returncode == 0, done.stderr
+    text = " ".join(done.stdout.split())
+    assert "signed-in `claude`" in text
+    assert "no API key" in text
+    for option in ("--host", "--port", "--db", "--claude-cmd", "--cwd"):
+        assert option in text

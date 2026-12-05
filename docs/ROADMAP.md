@@ -14,4 +14,4 @@ One sentence in a web chat becomes a spec, a queued task and a report. Estimates
 ## Phase 0 (in progress)
 
 - [x] Spike: streaming, session resume and the usage window through `claude -p` (docs/SPIKE-claude-p.md)
-- [ ] Stream parser, turn runner, conversation store, HTTP API with server-sent events, plain chat page
+- [x] Stream parser, turn runner, conversation store, HTTP API with server-sent events, plain chat page

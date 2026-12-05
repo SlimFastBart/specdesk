@@ -3,9 +3,10 @@
 import json
 from collections.abc import Callable, Iterator
 from dataclasses import asdict
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from specdesk.runner import ClaudeError
@@ -13,6 +14,7 @@ from specdesk.store import ConversationInfo, Store
 from specdesk.stream import StreamEvent
 
 TurnRunner = Callable[[str, str | None], Iterator[StreamEvent]]
+PAGE = Path(__file__).parent / "static" / "index.html"
 
 
 class NewConversation(BaseModel):
@@ -93,6 +95,10 @@ def create_app(store: Store, run_turn: TurnRunner) -> FastAPI:
             if conversation.id == conversation_id:
                 return conversation
         raise HTTPException(404, "unknown conversation")
+
+    @app.get("/")
+    def page() -> FileResponse:
+        return FileResponse(PAGE, media_type="text/html")
 
     @app.post("/api/conversations", status_code=201)
     def create_conversation(body: NewConversation | None = None) -> dict:
