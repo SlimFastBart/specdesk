@@ -65,3 +65,11 @@ The panel at `/panel/` showed 26 tasks with verdicts and real durations. The fir
 - [x] Issues and pull request buttons in the panel (task 032)
 
 - [x] Gate fix: verdict from the task branch and the issue number from the spec (task 034)
+
+## Phase 5 (evaluation)
+
+- [x] A command that answers one request like the intake model (task 035)
+- [x] Cases that measure the intake prompt (task 036)
+- [x] A prompt change needs an accepted eval run (task 037)
+- [x] How to run the eval, in the README (task 038)
+- [ ] Phase 5 gate check (a real run of the cases, then a prompt change that is blocked)

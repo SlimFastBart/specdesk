@@ -358,3 +358,11 @@ Consequence: a changed prompt fails the tests until a run is accepted, and `eval
 previous run. The gate does not know which prompt produced a run, so an old run can be accepted for a new prompt.
 Changes of the cases, the model or the tool lists do not trip it, and the hash can be edited by hand. A baseline that
 cannot be read, or names a missing run, counts as no previous run, so nothing is compared.
+
+## 40. The README says how to run the eval, and a test holds its commands
+Context: the gate of entry 39 only helps if the owner knows the commands that run, accept and check an eval.
+Decision: the README section `## Evaluating the intake prompt` lists the three commands, and a test in
+`tests/test_evalgate.py` reads the real README and fails when its heading or one of the commands is missing. The roadmap
+lists phase 5 with its gate check still open.
+Consequence: changing a command or its wording in the README also means changing the test. The test compares text only,
+so a command that stops working does not fail it.

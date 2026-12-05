@@ -226,6 +226,18 @@ def test_main_accept_returns_the_result_of_accept(tmp_path, capsys, returncode, 
     assert capsys.readouterr().out.strip()
 
 
+def test_the_readme_has_the_eval_section_and_its_three_commands():
+    readme = (REAL_BASELINE.parent.parent / "README.md").read_text(encoding="utf-8")
+
+    assert readme.splitlines().count("## Evaluating the intake prompt") == 1
+    for command in (
+        'python -m evalkit run evals/intake.jsonl --model-cmd "python -m specdesk.evalmodel" --out runs',
+        "python -m specdesk.evalgate accept runs/<run>.json",
+        "python -m specdesk.evalgate check",
+    ):
+        assert command in readme
+
+
 def test_the_repository_baseline_passes_the_check(capsys):
     assert check(REAL_BASELINE) == []
     assert main(["check"]) == 0
