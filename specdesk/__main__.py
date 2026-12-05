@@ -31,6 +31,9 @@ def main(argv: list[str] | None = None, serve: Callable[..., None] = uvicorn.run
         help="command that starts claude, split like a POSIX shell line (default: %(default)s)",
     )
     parser.add_argument("--cwd", type=Path, default=Path.cwd(), help="directory claude runs in (default: current)")
+    parser.add_argument(
+        "--project", type=Path, default=Path.cwd(), help="project that approved specs are written to (default: current)"
+    )
     args = parser.parse_args(argv)
 
     if args.host not in LOCAL_HOSTS:
@@ -41,12 +44,12 @@ def main(argv: list[str] | None = None, serve: Callable[..., None] = uvicorn.run
         )
     base = shlex.split(args.claude_cmd)
 
-    def turn(prompt: str, resume: str | None) -> Iterator[StreamEvent]:
-        return run_turn(prompt, base=base, resume=resume, cwd=args.cwd)
+    def turn(prompt: str, resume: str | None, system_prompt: str | None) -> Iterator[StreamEvent]:
+        return run_turn(prompt, base=base, resume=resume, cwd=args.cwd, system_prompt=system_prompt)
 
     store = Store(args.db)
     try:
-        serve(create_app(store, turn), host=args.host, port=args.port)
+        serve(create_app(store, turn, args.project), host=args.host, port=args.port)
     finally:
         store.close()
     return 0

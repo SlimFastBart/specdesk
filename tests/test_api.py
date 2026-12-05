@@ -18,7 +18,7 @@ class FakeRunner:
         self.calls = []
         self.stored_at_call = []
 
-    def __call__(self, prompt, resume):
+    def __call__(self, prompt, resume, system_prompt):
         self.calls.append((prompt, resume))
         self.stored_at_call.append([(m.role, m.text) for c in self.store.conversations() for m in self.store.messages(c.id)])
         for item in self.turns.pop(0):

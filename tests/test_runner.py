@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import time
@@ -32,6 +33,18 @@ def fake(tmp_path, body):
 def test_build_argv():
     assert build_argv(("claude",), None) == ["claude", *FLAGS]
     assert build_argv(["py", "x.py"], "abc") == ["py", "x.py", *FLAGS, "--resume", "abc"]
+
+
+def test_build_argv_puts_the_system_prompt_before_resume():
+    system = ["--append-system-prompt", "be brief"]
+    assert build_argv(["claude"], "abc", "be brief") == ["claude", *FLAGS, *system, "--resume", "abc"]
+    assert build_argv(["claude"], None, "be brief") == ["claude", *FLAGS, *system]
+
+
+def test_run_turn_passes_the_system_prompt(tmp_path):
+    base = fake(tmp_path, "result(json.dumps(sys.argv[1:]))")
+    (event,) = run_turn("hi", base=base, system_prompt="be brief", resume="abc")
+    assert json.loads(event.text) == [*FLAGS, "--append-system-prompt", "be brief", "--resume", "abc"]
 
 
 def test_prompt_on_stdin_and_events_in_order_without_shell(tmp_path):

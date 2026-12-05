@@ -1,7 +1,9 @@
 """The chat over HTTP; answers are streamed as server-sent events."""
 
 import json
-from collections.abc import Callable, Iterator
+import re
+import threading
+from collections.abc import Callable, Generator, Iterator
 from dataclasses import asdict
 from pathlib import Path
 
@@ -9,11 +11,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
+from specdesk.handling import handle_reply
+from specdesk.intake import INTAKE_PROMPT
 from specdesk.runner import ClaudeError
-from specdesk.store import ConversationInfo, Store
+from specdesk.store import ConversationInfo, Draft, Store
 from specdesk.stream import StreamEvent
 
-TurnRunner = Callable[[str, str | None], Iterator[StreamEvent]]
+TurnRunner = Callable[[str, str | None, str | None], Iterator[StreamEvent]]
 PAGE = Path(__file__).parent / "static" / "index.html"
 
 
@@ -23,6 +27,10 @@ class NewConversation(BaseModel):
 
 class NewMessage(BaseModel):
     text: str
+
+
+class Approval(BaseModel):
+    draft_id: int
 
 
 def _sse(event: str, data: dict) -> str:
@@ -52,14 +60,17 @@ def _record(store: Store, usages: list[dict], cost_usd: float) -> None:
     store.record_usage(**usages[-1], cost_usd=cost_usd)
 
 
-def _answer(store: Store, run_turn: TurnRunner, conversation_id: int, prompt: str) -> Iterator[str]:
+def _turn(
+    store: Store, run_turn: TurnRunner, conversation_id: int, prompt: str
+) -> Generator[str, None, tuple[str, str, float]]:
+    """Run one turn, yielding its events for the client; return its text, session and cost, or raise ClaudeError."""
     parts: list[str] = []
     usages: list[dict] = []
     session_id = ""
     cost_usd = 0.0
     error = None
     try:
-        for event in run_turn(prompt, store.session(conversation_id)):
+        for event in run_turn(prompt, store.session(conversation_id), INTAKE_PROMPT):
             session_id = event.session_id or session_id
             if event.kind == "text":
                 parts.append(event.text)
@@ -71,30 +82,90 @@ def _answer(store: Store, run_turn: TurnRunner, conversation_id: int, prompt: st
                 cost_usd = event.cost_usd
                 if event.is_error:
                     error = event.text or "claude reported an error"
-    except ClaudeError as failure:
-        error = str(failure)
     finally:
         # also when the turn fails or the client goes away: what was spent stays counted
         _record(store, usages, cost_usd)
 
     if error is not None:
-        yield _sse("error", {"message": error})
-        return
-    if parts:
-        store.add_message(conversation_id, "assistant", "".join(parts))
+        raise ClaudeError(error)
+    return "".join(parts), session_id, cost_usd
+
+
+def _repair(store: Store, run_turn: TurnRunner, conversation_id: int, problem_text: str) -> str:
+    """Run one more turn of the conversation without showing it to the client; return its text."""
+    turn = _turn(store, run_turn, conversation_id, problem_text)
+    try:
+        while True:
+            next(turn)
+    except StopIteration as finished:
+        text, session_id, _ = finished.value
     if session_id:
         store.set_session(conversation_id, session_id)
+    return text
+
+
+def _answer(store: Store, run_turn: TurnRunner, conversation_id: int, prompt: str) -> Iterator[str]:
+    try:
+        text, session_id, cost_usd = yield from _turn(store, run_turn, conversation_id, prompt)
+    except ClaudeError as failure:
+        yield _sse("error", {"message": str(failure)})
+        return
+    if text:
+        store.add_message(conversation_id, "assistant", text)
+    if session_id:
+        store.set_session(conversation_id, session_id)
+
+    outcome = handle_reply(
+        text,
+        conversation_id=conversation_id,
+        store=store,
+        repair=lambda problem_text: _repair(store, run_turn, conversation_id, problem_text),
+    )
+    if outcome.kind == "questions":
+        yield _sse("questions", {"items": outcome.items})
+    elif outcome.kind == "spec":
+        draft_id = store.draft(conversation_id).id
+        yield _sse("spec", {"markdown": outcome.markdown, "problems": outcome.problems, "draft_id": draft_id})
     yield _sse("done", {"session_id": session_id, "cost_usd": cost_usd})
 
 
-def create_app(store: Store, run_turn: TurnRunner) -> FastAPI:
+def _next_number(folder: Path) -> str:
+    matches = (re.match(r"([0-9]{3,})-", path.name) for path in folder.iterdir())
+    return f"{max((int(match[1]) for match in matches if match), default=0) + 1:03d}"
+
+
+def _write_spec(project_dir: Path, markdown: str) -> tuple[Path, str]:
+    """Write a spec that passed the check under the next free task number; never overwrite a file."""
+    folder = project_dir.resolve() / "Docs" / "Tasks"
+    folder.mkdir(parents=True, exist_ok=True)
+    number = _next_number(folder)
+    # the check guarantees that the first such match is the title line
+    title = re.search(r"# Task [0-9]{3}:(.*)", markdown)
+    slug = "-".join(re.findall(r"[^\W_]+", title[1].lower()))[:40].rstrip("-") or "task"
+    text = f"{markdown[: title.start()]}# Task {number}:{markdown[title.start(1) :]}\n"
+    path = folder / f"{number}-{slug}.md"
+    with path.open("x", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+    return path, number
+
+
+def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="specdesk")
+    # one decision on a draft at a time, so that a draft is not written twice and two do not get one number
+    deciding = threading.Lock()
 
     def find(conversation_id: int) -> ConversationInfo:
         for conversation in store.conversations():
             if conversation.id == conversation_id:
                 return conversation
         raise HTTPException(404, "unknown conversation")
+
+    def newest_draft(conversation_id: int) -> Draft:
+        find(conversation_id)
+        draft = store.draft(conversation_id)
+        if draft is None:
+            raise HTTPException(404, "this conversation has no draft")
+        return draft
 
     @app.get("/")
     def page() -> FileResponse:
@@ -122,6 +193,38 @@ def create_app(store: Store, run_turn: TurnRunner) -> FastAPI:
         store.add_message(conversation_id, "user", body.text)
         # a synchronous generator: the server runs it in a thread, so a blocking turn does not stall other requests
         return StreamingResponse(_answer(store, run_turn, conversation_id, body.text), media_type="text/event-stream")
+
+    @app.get("/api/conversations/{conversation_id}/draft")
+    def read_draft(conversation_id: int) -> dict:
+        draft = newest_draft(conversation_id)
+        return {key: value for key, value in asdict(draft).items() if key != "created"}
+
+    @app.post("/api/conversations/{conversation_id}/draft/approve")
+    def approve_draft(conversation_id: int, body: Approval) -> dict:
+        if project_dir is None:
+            raise HTTPException(409, "no project directory: start specdesk with --project DIR to approve specs")
+        with deciding:
+            draft = newest_draft(conversation_id)
+            if draft.id != body.draft_id:
+                raise HTTPException(409, "this is not the newest draft of the conversation")
+            if draft.status != "draft":
+                raise HTTPException(409, f"the draft is already {draft.status}")
+            if draft.problems:
+                raise HTTPException(409, "the draft still has problems")
+            try:
+                path, number = _write_spec(project_dir, draft.markdown)
+            except FileExistsError as error:
+                raise HTTPException(409, f"cannot write the spec, something is in the way: {error}") from error
+            store.set_draft_status(draft.id, "approved", str(path))
+        return {"path": str(path), "number": number}
+
+    @app.post("/api/conversations/{conversation_id}/draft/reject")
+    def reject_draft(conversation_id: int) -> dict:
+        with deciding:
+            draft = newest_draft(conversation_id)
+            # the path of an approved draft stays: its file is still there
+            store.set_draft_status(draft.id, "rejected", draft.path)
+        return {"status": "rejected"}
 
     @app.get("/api/usage")
     def usage() -> dict:

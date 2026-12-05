@@ -77,3 +77,14 @@ with its problems. Every spec reply makes a new draft row; older drafts, approve
 `add_message`, raises `KeyError` for an unknown conversation. A chat outcome carries no text; the caller already has it.
 Consequence: a saved draft can have problems, so whoever approves it must check them. A repair that makes a spec worse
 still replaces the original.
+
+## 12. Only the newest clean draft can be approved, and approval never overwrites
+Context: an approved draft becomes a task file in another project, where an agent will carry it out.
+Decision: approval needs the id of the conversation's newest draft, in status `draft` (so not rejected either) and without
+problems. The file gets the next number after the highest one in `<project>/Docs/Tasks` (the folder is created when missing),
+the title line is renumbered, and the file is opened for exclusive creation. Approvals and rejections run one at a time.
+Rejecting marks the newest draft whatever its status; an approved one keeps its path, and its file stays.
+The repair turn of a draft resumes the same session with the intake prompt. Its text is neither streamed nor stored; its usage
+and cost are recorded, but `done` reports only the cost of the visible turn. A failed repair leaves the session as it was.
+Consequence: an older or rejected draft is approved only by asking for the spec again. `--project` defaults to the current
+directory, so approving writes there unless told otherwise.
