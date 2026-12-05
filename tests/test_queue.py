@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from specdesk.context import next_task_number
-from specdesk.queue import AgentState, Task, agent_state, list_tasks
+from specdesk.queue import AgentState, QueueError, Task, agent_state, list_tasks, queue_task
 
 UNKNOWN = AgentState("unknown", None, None, None)
 
@@ -134,3 +134,65 @@ def test_unreadable_files_and_folders_do_not_raise(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "scandir", locked)
     assert list_tasks(tmp_path) == []
     assert next_task_number(tmp_path) == "001"
+
+
+def files_under(root: Path) -> set[str]:
+    return {path.relative_to(root).as_posix() for path in root.rglob("*")}
+
+
+def refusal(project_dir: Path, number: str) -> str:
+    with pytest.raises(QueueError) as error:
+        queue_task(project_dir, number)
+    return error.value.reason
+
+
+def test_queuing_writes_an_empty_run_file_and_creates_the_inbox(tmp_path):
+    for number in ("001", "002"):
+        write(tmp_path, f"Docs/Tasks/{number}-a.md", f"# Task {number}: a\n\nStatus: todo\n")
+    inbox = tmp_path / "Docs" / "Tasks" / "inbox"
+
+    for number in ("001", "002"):  # the second time the inbox is already there
+        path = queue_task(tmp_path, number)
+        assert path == inbox / f"{number}.run"
+        assert path.read_bytes() == b""
+
+
+@pytest.mark.parametrize(
+    ("status", "run_file", "agent", "reason"),
+    [
+        (None, False, None, "unknown-task"),
+        ("done", False, None, "not-todo"),
+        ("", False, None, "not-todo"),
+        ("todo", True, None, "already-queued"),
+        ("todo", False, "T1 RUNNING 001\n", "agent-busy"),
+    ],
+)
+def test_a_task_that_cannot_be_queued_gives_its_reason(tmp_path, status, run_file, agent, reason):
+    if status is not None:
+        write(tmp_path, "Docs/Tasks/002-a.md", f"# Task 002: a\n\nStatus: {status}\n")
+    if run_file:
+        write(tmp_path, "Docs/Tasks/inbox/002.run")
+    if agent:
+        write(tmp_path, ".spec-forge/agent_status.txt", agent)
+    before = files_under(tmp_path)
+
+    assert refusal(tmp_path, "002") == reason
+    assert files_under(tmp_path) == before
+
+
+def test_the_status_is_compared_without_case_and_a_finished_agent_is_not_busy(tmp_path):
+    write(tmp_path, "Docs/Tasks/002-a.md", "# Task 002: a\n\nStatus: ToDo\n")
+    write(tmp_path, ".spec-forge/agent_status.txt", "T1 RUNNING 001\nT2 DONE 001 green\n")
+
+    assert queue_task(tmp_path, "002").is_file()
+
+
+@pytest.mark.parametrize("number", ["../x", "..\\x", "001/../../x", "2", "0002", "1000", "002\n", "abc", ""])
+def test_a_number_that_is_not_three_digits_writes_nothing(tmp_path, number):
+    project = tmp_path / "project"
+    for name in ("002-a.md", "1000-a.md"):
+        write(project, f"Docs/Tasks/{name}", "# Task: a\n\nStatus: todo\n")
+    before = files_under(tmp_path)
+
+    assert refusal(project, number) == "unknown-task"
+    assert files_under(tmp_path) == before

@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from specdesk.context import detect_test_command, next_task_number, project_summary
 from specdesk.handling import handle_reply
 from specdesk.intake import INTAKE_PROMPT
-from specdesk.queue import Task, agent_state, list_tasks
+from specdesk.queue import QueueError, Task, agent_state, list_tasks, queue_task
 from specdesk.runner import ClaudeError
 from specdesk.store import ConversationInfo, Draft, Store
 from specdesk.stream import StreamEvent
@@ -288,6 +288,14 @@ def create_app(store: Store, run_turn: TurnRunner, project_dir: Path | None = No
                 if task.number == number:
                     return _task_with_files(folder, task)
         raise HTTPException(404, "unknown task")
+
+    @app.post("/api/tasks/{number}/run", status_code=202)
+    def run_task(number: str) -> dict:
+        try:
+            queue_task(project(), number)
+        except QueueError as error:
+            raise HTTPException(404 if error.reason == "unknown-task" else 409, error.reason) from error
+        return {"queued": number}
 
     @app.get("/api/agent")
     def agent() -> dict:
