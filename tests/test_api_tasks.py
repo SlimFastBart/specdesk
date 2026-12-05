@@ -1,5 +1,6 @@
 """The task list and the agent state at GET /api/tasks, GET /api/tasks/{number} and GET /api/agent."""
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,21 @@ from specdesk import api
 from specdesk.store import Store
 
 SPEC = "# Task 002: search\n\nStatus: todo   Depends on: 001   Model: sonnet   Turns: 30\n\n## Goal\nFind notes.\n"
+
+
+@pytest.fixture(autouse=True)
+def branches(monkeypatch):
+    """A fake git: `git show` answers from this dict (task number -> report text)."""
+    reports = {}
+
+    def run(args, **kwargs):
+        number = args[2].split(":")[0].removeprefix("task/")
+        if number in reports:
+            return subprocess.CompletedProcess(args, 0, reports[number], "")
+        return subprocess.CompletedProcess(args, 128, "", "fatal: invalid object name")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return reports
 
 
 @pytest.fixture
@@ -77,6 +93,14 @@ def test_one_task_comes_with_its_spec_and_report(project):
     assert without.status_code == 200
     assert without.json() == {**SEARCH, "spec": SPEC, "report": None}
     assert with_report.json() == {**SEARCH, "verdict": "GREEN", "spec": SPEC, "report": "Verdict: GREEN\n"}
+
+
+def test_one_task_comes_with_the_report_of_its_branch(project, branches):
+    branches["002"] = "Verdict: GREEN\n"
+    with client_for(project) as client:
+        response = client.get("/api/tasks/002")
+    assert response.status_code == 200
+    assert response.json() == {**SEARCH, "verdict": "GREEN", "spec": SPEC, "report": "Verdict: GREEN\n"}
 
 
 def test_an_unknown_number_is_not_found(project):

@@ -9,6 +9,7 @@ GH = "C:/tools/gh.exe"
 URL = "https://github.com/example/demo/pull/5"
 REV_PARSE = ["git", "rev-parse", "--verify", "--quiet", "refs/heads/task/007"]
 PUSH = ["git", "push", "-u", "origin", "task/007"]
+SHOW = ["git", "show", "task/007:Docs/Reports/007.md"]
 
 
 def create(base="main"):
@@ -17,10 +18,11 @@ def create(base="main"):
 
 
 class FakeRun:
-    """Answers by command: "rev-parse", "push" or "pr"; everything succeeds unless told otherwise."""
+    """Answers by command: "show", "rev-parse", "push" or "pr"; all but "show" succeed unless told otherwise."""
 
     def __init__(self, **results):
-        self.results = {"rev-parse": (0, "abc\n", ""), "push": (0, "", ""), "pr": (0, URL + "\n", ""), **results}
+        self.results = {"show": (128, "", "fatal: invalid object name"), "rev-parse": (0, "abc\n", ""),
+                        "push": (0, "", ""), "pr": (0, URL + "\n", ""), **results}
         self.calls = []
 
     def __call__(self, args, **kwargs):
@@ -71,7 +73,7 @@ def test_task_without_green_verdict_is_not_green(project, report):
     path.unlink() if report is None else write(project, "Docs/Reports/007.md", report)
     run = FakeRun()
     assert failure(project, run).reason == "not-green"
-    assert run.calls == []
+    assert run.commands == ([SHOW] if report is None else [])
 
 
 def test_missing_branch_is_no_branch(project):
@@ -142,6 +144,28 @@ def test_body_without_a_heading_in_the_report(project):
     run = FakeRun()
     open_pull_request(project, "007", run=run, which=which)
     assert run.calls[-1][1]["input"] == "Verdict: GREEN\nOpened from specdesk.\n"
+
+
+@pytest.mark.parametrize("goal, issue, last", [
+    ("Fix GitHub issue #12.", None, "Closes #12\n"),
+    ("fix github ISSUE #12, not GitHub issue #13", None, "Closes #12\n"),
+    ("Fix GitHub issue #12.", 7, "Closes #7\n"),
+    ("Fix issue #12 and #13.", 7, "Closes #7\n"),
+    ("Fix issue #12.", None, ""),
+])
+def test_the_issue_comes_from_the_argument_or_the_spec(project, goal, issue, last):
+    write(project, "Docs/Tasks/007-thing.md", f"# Task 007: Add a thing\n\nStatus: todo\n\n## Goal\n{goal}\n")
+    run = FakeRun()
+    open_pull_request(project, "007", issue, run=run, which=which)
+    assert run.calls[-1][1]["input"] == "# Report 007\nVerdict: GREEN\nOpened from specdesk.\n" + last
+
+
+def test_a_report_only_on_the_branch_opens_the_pull_request_and_fills_the_body(project):
+    (project / "Docs/Reports/007.md").unlink()
+    run = FakeRun(show=(0, "# Report 007\n\nVerdict: GREEN\n", ""))
+    assert open_pull_request(project, "007", run=run, which=which) == URL
+    assert run.commands == [SHOW, REV_PARSE, SHOW, PUSH, create()]
+    assert run.calls[-1][1]["input"] == "# Report 007\nVerdict: GREEN\nOpened from specdesk.\n"
 
 
 def test_returns_the_last_http_line_of_gh_stdout(project):

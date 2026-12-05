@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -141,7 +142,24 @@ def job_history(project_dir: Path, limit: int = 20) -> list[JobRun]:
     return runs[::-1][:limit]
 
 
-def list_tasks(project_dir: Path) -> list[Task]:
+def report_text(project_dir: Path, number: str, run=subprocess.run) -> str | None:
+    """The report of a task from the working tree, else from its branch task/NNN; None when neither gives it."""
+    name = f"Docs/Reports/{number}.md"
+    try:
+        return (project_dir / name).read_text(encoding="utf-8-sig", errors="replace")
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return None  # the file is there but cannot be read: the branch must not stand in for it
+    try:
+        result = run(["git", "show", f"task/{number}:{name}"], cwd=project_dir, capture_output=True,
+                     encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.removeprefix("﻿") if result.returncode == 0 else None
+
+
+def list_tasks(project_dir: Path, run=None) -> list[Task]:
     """One task per spec in Docs/Tasks, sorted by number, with its report's verdict and its job's times."""
     folder = project_dir / "Docs" / "Tasks"
     times = _job_times(project_dir)
@@ -151,7 +169,8 @@ def list_tasks(project_dir: Path) -> list[Task]:
         title = _TITLE.match(lines[0]) if lines else None
         header = _header(lines)
         turns = header.get("Turns", "")
-        verdict = _VERDICT.search(_read(project_dir / "Docs" / "Reports" / f"{number}.md"))
+        # subprocess.run is looked up here, not bound as a default, so that tests can replace it
+        verdict = _VERDICT.search(report_text(project_dir, number, run or subprocess.run) or "")
         tasks.append(
             Task(
                 number=number,

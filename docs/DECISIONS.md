@@ -311,3 +311,16 @@ its message stays in the alert whenever there is no other error. `Pull request` 
 and calls the route without an issue number, with the body `{}`.
 Consequence: new issues, and issues after a failure, need a reload of the panel. A pull request opened from the panel is
 not tied to an issue. Only the link of the last pull request is shown, and it is gone after a reload.
+
+## 36. The report is also read from the task branch, and the issue from the spec
+Context: the live check of phase 4 found that a green task's report is only on its branch `task/NNN` until the pull
+request is merged, so the panel showed no verdict and no `Pull request` button, and that the pull request closed no issue.
+Decision: `queue.report_text` reads `Docs/Reports/NNN.md` from the working tree and, only when that file is missing, with
+`git show task/NNN:Docs/Reports/NNN.md`. A file that is there but cannot be read gives `None`. The task list, the task
+route and the pull request body use it. Without a given issue, `open_pull_request` takes the number of the first
+`GitHub issue #N` (any case) in the spec.
+Consequence: this replaces the note in entry 33 that its only git commands are `rev-parse` and `push`: `show` is added,
+which changes nothing. It also replaces the note in entry 35 that a pull request from the panel is not tied to an issue.
+Every listing runs one `git` process for each task without a report in the working tree, so each poll of the panel gets
+slower with many such tasks. The command has no timeout. A report in the working tree wins over a newer one on the branch.
+A spec that only mentions another `GitHub issue #N` closes that issue on merge.
