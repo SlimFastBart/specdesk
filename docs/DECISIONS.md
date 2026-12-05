@@ -27,3 +27,11 @@ until the deadline, then kills the process tree (`taskkill /T` on Windows, its o
 closes the generator early kills the tree too.
 Consequence: async callers must run it in a thread. The deadline includes time the caller spends between events. On Windows,
 a child left behind by a `claude` that has already exited cannot be found by `taskkill`: the turn times out, the child survives.
+
+## 6. The store is one SQLite connection behind a lock
+Context: the web server calls the store from several threads, and `":memory:"` gives every new connection its own empty database.
+Decision: `Store` opens one connection with `check_same_thread=False` and a lock around every use; each write is its own transaction.
+Order is by row id, not by timestamp. `set_session`, like `add_message`, raises `KeyError` for an unknown conversation;
+`messages` and `session` give an empty result.
+Consequence: store calls run one at a time, which is enough for a single local user. Nothing deletes rows, so ids keep increasing.
+There is no schema version: a later change to a table needs its own migration.
