@@ -9,6 +9,12 @@ Status: early prototype for one user on one machine. Plan and gates: [docs/ROADM
 Built by a coding agent ([spec-forge](https://github.com/SlimFastBart/spec-forge)) from written specs, each task verified, reviewed and merged on its own.
 Single-user and local by design: it runs on your machine and uses your own signed-in `claude`.
 
+## Screenshot
+
+The spec chat: one sentence (and a pasted screenshot) in, a written spec out, ready to approve and queue for spec-forge.
+
+![specdesk spec chat: a conversation on the left, the approved spec on the right](docs/specdesk-spec-chat.png)
+
 ## Run
 
     uv run python -m specdesk          # http://127.0.0.1:8731
