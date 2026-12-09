@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>specdesk</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; font: 15px/1.45 system-ui, sans-serif; }
+  nav { width: 15rem; display: flex; flex-direction: column; gap: .5rem; padding: .75rem; border-right: 1px solid #8886; }
+  ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+  li button { width: 100%; text-align: left; border: 0; background: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  li button[aria-current="true"] { background: #8883; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #messages { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .5rem; }
+  .message { max-width: 48rem; padding: .5rem .75rem; border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .user { align-self: flex-end; background: #48f3; }
+  .assistant { align-self: flex-start; background: #8882; }
+  .error { align-self: flex-start; border: 1px solid #d33; color: #d33; }
+  form { display: flex; gap: .5rem; padding: .75rem; }
+  textarea { flex: 1; resize: vertical; font: inherit; padding: .5rem; }
+  button { font: inherit; padding: .4rem .9rem; cursor: pointer; }
+  button:disabled { cursor: default; }
+  .assistant input { display: block; width: 30rem; max-width: 100%; font: inherit; padding: .3rem; margin: .25rem 0 .5rem; }
+  #spec-panel { max-height: 50vh; overflow-y: auto; padding: .75rem; border-top: 1px solid #8886; }
+  #spec-text { margin: 0 0 .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #spec-problems { color: #d33; margin-bottom: .5rem; }
+  #status, #project { padding: 0 .75rem; overflow-wrap: anywhere; }
+  #project { font-size: .85rem; opacity: .8; }
+  #usage { padding: .35rem .75rem; border-top: 1px solid #8886; font-size: .85rem; opacity: .8; }
+</style>
+</head>
+<body>
+<nav>
+  <button id="new" type="button">New conversation</button>
+  <ul id="conversations"></ul>
+</nav>
+<main>
+  <div id="messages" aria-live="polite"></div>
+  <section id="spec-panel" aria-label="Spec draft" hidden>
+    <pre id="spec-text"></pre>
+    <ul id="spec-problems"></ul>
+    <button id="approve" type="button">Approve</button>
+    <button id="reject" type="button">Reject</button>
+  </section>
+  <div id="status" role="status"></div>
+  <div id="project"></div>
+  <a href="/panel/" style="align-self: flex-start; margin: 0 .75rem; font-size: .85rem">Panel</a>
+  <form id="form">
+    <textarea id="input" rows="3" placeholder="Message (Enter sends, Shift+Enter adds a line)" aria-label="Message"></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+  <div id="usage">5-hour usage: – · total cost: –</div>
+</main>
+<script>
+const byId = (id) => document.getElementById(id);
+const input = byId("input");
+const send = byId("send");
+const messages = byId("messages");
+const list = byId("conversations");
+const newButton = byId("new");
+const specPanel = byId("spec-panel");
+const approve = byId("approve");
+const reject = byId("reject");
+const UNREACHABLE = "Server not reachable. Start it with python -m specdesk";
+
+let openDraft = null;  // the draft shown in the spec panel
+let current = null;  // id of the open conversation; null until the first message of a new one
+let busy = false;    // one request at a time, so an answer cannot land in another conversation
+let fiveHour = null;
+let totalCost = null;
+
+// all text goes into the page through textContent, so it is never read as HTML
+function addMessage(role, text) {
+  const element = document.createElement("div");
+  element.className = `message ${role}`;
+  element.textContent = text;
+  messages.append(element);
+  messages.scrollTop = messages.scrollHeight;
+  return element;
+}
+
+function showUsage(data) {
+  // a window that is unknown in this snapshot keeps the last known value
+  if (data.five_hour !== null) fiveHour = data.five_hour;
+  if (data.total_cost_usd !== undefined) totalCost = data.total_cost_usd;
+  const percent = fiveHour === null ? "–" : `${Math.round(fiveHour * 100)}%`;
+  const cost = totalCost === null ? "–" : `$${totalCost.toFixed(2)}`;
+  byId("usage").textContent = `5-hour usage: ${percent} · total cost: ${cost}`;
+}
+
+function addQuestions(items) {
+  const questions = document.createElement("ol");
+  const fields = items.map((text) => {
+    const field = document.createElement("input");
+    const label = document.createElement("label");
+    label.textContent = text;
+    label.append(field);
+    const item = document.createElement("li");
+    item.append(label);
+    questions.append(item);
+    return field;
+  });
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Send answers";
+  button.disabled = busy;
+  button.onclick = () => {
+    if (fields.every((field) => !field.value.trim())) return;
+    const answers = fields.map((field, index) => `${index + 1}. ${field.value.trim()}`).join("\n");
+    run(() => sendMessage(answers));
+  };
+  const element = document.createElement("div");
+  element.className = "message assistant";
+  element.append(questions, button);
+  messages.append(element);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function showStatus(text) {
+  byId("status").textContent = text;
+}
+
+function showDraft(draft) {
+  openDraft = draft;
+  byId("spec-text").textContent = draft.markdown;
+  byId("spec-problems").replaceChildren(...draft.problems.map((problem) => {
+    const item = document.createElement("li");
+    item.textContent = problem;
+    return item;
+  }));
+  byId("spec-problems").hidden = draft.problems.length === 0;
+  specPanel.hidden = false;
+  showStatus("");
+  setBusy(busy);
+}
+
+function hideDraft() {
+  openDraft = null;
+  specPanel.hidden = true;
+}
+
+// fetch rejects only when no response arrived; the browser's own words for that say little
+function reached(request) {
+  return Promise.resolve(request).catch(() => {
+    throw new Error(UNREACHABLE);
+  });
+}
+
+async function checked(response) {
+  if (response.ok) return response;
+  const body = await response.json().catch(() => ({}));
+  throw new Error(typeof body.detail === "string" ? body.detail : `request failed with status ${response.status}`);
+}
+
+async function getJson(request) {
+  return (await checked(await reached(request))).json();
+}
+
+async function refreshUsage() {
+  showUsage(await getJson(fetch("/api/usage")));
+}
+
+async function refreshContext() {
+  const response = await reached(fetch("/api/context"));
+  if (response.status === 404) {
+    byId("project").textContent = "";
+    return;  // the server has no project folder
+  }
+  const context = await (await checked(response)).json();
+  byId("project").textContent = `Project: ${context.project} · tests: ${context.test_command ?? "none"} · next: ${context.next_number}`;
+}
+
+async function refreshConversations() {
+  const conversations = await getJson(fetch("/api/conversations"));
+  list.replaceChildren(...conversations.map((conversation) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = conversation.title;
+    button.title = conversation.title;
+    button.setAttribute("aria-current", conversation.id === current);
+    button.disabled = busy;
+    button.onclick = () => run(() => openConversation(conversation.id));
+    const item = document.createElement("li");
+    item.append(button);
+    return item;
+  }));
+}
+
+async function openConversation(id) {
+  const conversation = await getJson(fetch(`/api/conversations/${id}`));
+  current = id;
+  messages.replaceChildren();
+  hideDraft();
+  showStatus("");
+  for (const message of conversation.messages) addMessage(message.role, message.text);
+  await loadDraft(id);
+}
+
+async function loadDraft(id) {
+  const response = await reached(fetch(`/api/conversations/${id}/draft`));
+  if (response.status === 404) return;  // no draft yet
+  const draft = await (await checked(response)).json();
+  if (draft.status === "draft") showDraft(draft);
+}
+
+// #c=<id>&draft=<text> opens that conversation with the text in the box; sending is left to the user
+async function openFromHash() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const id = params.get("c");
+  const draft = params.get("draft");
+  if (!/^[0-9]+$/.test(id) || draft === null) return;
+  await openConversation(Number(id));
+  input.value = draft;
+}
+
+async function approveDraft() {
+  showStatus("");
+  const written = await getJson(fetch(`/api/conversations/${current}/draft/approve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ draft_id: openDraft.id }),
+  }));
+  hideDraft();
+  showStatus(`Spec written to ${written.path}`);
+}
+
+async function rejectDraft() {
+  showStatus("");
+  await getJson(fetch(`/api/conversations/${current}/draft/reject`, { method: "POST" }));
+  hideDraft();
+}
+
+function setBusy(value) {
+  busy = value;
+  const buttons = [send, newButton, reject, ...list.querySelectorAll("button"), ...messages.querySelectorAll("button")];
+  for (const button of buttons) button.disabled = value;
+  if (openDraft !== null) approve.disabled = busy || openDraft.problems.length > 0;
+}
+
+async function run(action, report = (text) => addMessage("error", text)) {
+  if (busy) return;
+  setBusy(true);
+  try {
+    await action();
+  } catch (error) {
+    report(error.message);
+    if (error.message === UNREACHABLE) return;  // the refresh would only fail again
+  } finally {
+    setBusy(false);
+  }
+  try {
+    await refreshConversations();
+    await refreshUsage();
+    await refreshContext();
+  } catch (error) {
+    addMessage("error", error.message);
+  }
+}
+
+// answers to questions come as an argument and leave what is typed in the box alone
+async function sendMessage(answers) {
+  const text = answers ?? input.value;
+  if (!text.trim()) return;
+  if (current === null) {
+    const created = await getJson(fetch("/api/conversations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: text.trim().slice(0, 60) }),
+    }));
+    current = created.id;
+    messages.replaceChildren();
+  }
+  const response = await checked(await reached(fetch(`/api/conversations/${current}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  })));
+  if (answers === undefined) input.value = "";
+  addMessage("user", text);
+  await readAnswer(response);
+}
+
+// the answer is a stream of server-sent events; EventSource cannot POST, so it is read here
+async function readAnswer(response) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let answer = null;  // the open assistant message
+  let ended = false;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop();  // the last block is not complete yet
+    for (const block of blocks) {
+      const [first, second] = block.split("\n");
+      const name = first.slice("event: ".length);
+      const data = JSON.parse(second.slice("data: ".length));
+      if (name === "text") {
+        answer ??= addMessage("assistant", "");
+        answer.textContent += data.text;
+        messages.scrollTop = messages.scrollHeight;
+      }
+      if (name === "questions") addQuestions(data.items);
+      if (name === "spec") showDraft({ id: data.draft_id, markdown: data.markdown, problems: data.problems });
+      if (name === "usage") showUsage(data);
+      if (name === "error") addMessage("error", data.message);
+      if (name === "done" || name === "error") ended = true;
+    }
+  }
+  if (!ended) throw new Error("the answer stopped before it was complete");
+}
+
+byId("form").onsubmit = (event) => {
+  event.preventDefault();
+  run(() => sendMessage());
+};
+
+input.onkeydown = (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    run(() => sendMessage());
+  }
+};
+
+approve.onclick = () => run(approveDraft, showStatus);
+reject.onclick = () => run(rejectDraft, showStatus);
+
+newButton.onclick = () => run(async () => {
+  current = null;
+  messages.replaceChildren();
+  hideDraft();
+  showStatus("");
+  input.focus();
+});
+
+run(openFromHash);
+</script>
+</body>
+</html>

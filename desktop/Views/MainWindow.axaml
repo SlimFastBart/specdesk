@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SpecdeskDesk.ViewModels"
+        x:Class="SpecdeskDesk.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="specdesk"
+        Width="1100" Height="720" MinWidth="860" MinHeight="560"
+        Background="{DynamicResource WindowBrush}">
+
+    <Grid ColumnDefinitions="220,*">
+
+        <!-- Sidebar -->
+        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0" Padding="16,22">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="8,0,0,26" Spacing="2">
+                    <TextBlock Text="specdesk" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource HeadingBrush}" />
+                    <TextBlock Text="spec, queue, run" Classes="muted" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="local only, uses your own claude" Classes="muted" TextWrapping="Wrap" Margin="8,0" />
+                <Button DockPanel.Dock="Bottom" Content="Rebuild and restart" Command="{Binding RestartCommand}" IsVisible="{Binding CanRestart}"
+                        Classes="sm" Margin="8,6,8,10" HorizontalAlignment="Stretch"
+                        ToolTip.Tip="Builds the app from its source and opens the new version" />
+                <ToggleSwitch DockPanel.Dock="Bottom" OnContent="Light theme" OffContent="Dark theme"
+                              AutomationProperties.Name="Light theme" IsChecked="{Binding IsLightTheme}" Margin="8,0" />
+                <ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding Current}" Background="Transparent">
+                    <ListBox.ItemContainerTheme>
+                        <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}" x:DataType="vm:NavItem">
+                            <Setter Property="Padding" Value="14,11" />
+                            <Setter Property="CornerRadius" Value="12" />
+                        </ControlTheme>
+                    </ListBox.ItemContainerTheme>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:NavItem">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="{Binding Hint}" Classes="muted" FontSize="11" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Page, with a cross-fade between pages -->
+        <TransitioningContentControl Grid.Column="1" Content="{Binding Current.Page}" Margin="26,24">
+            <TransitioningContentControl.PageTransition>
+                <CrossFade Duration="0:0:0.22" />
+            </TransitioningContentControl.PageTransition>
+        </TransitioningContentControl>
+    </Grid>
+</Window>

@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpecdeskDesk.ViewModels"
+             xmlns:ctl="using:SpecdeskDesk.Controls"
+             xmlns:m="using:SpecdeskDesk.Models"
+             xmlns:c="using:SpecdeskDesk.Converters"
+             x:Class="SpecdeskDesk.Views.QueueView"
+             x:DataType="vm:QueueViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.taskcard">
+            <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Border.taskcard:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ActiveBrush}" />
+        </Style>
+        <!-- status colours: amber unless the status says done, bad or todo -->
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource WarningTintBrush}" />
+        </Style>
+        <Style Selector="Border.badge.done">
+            <Setter Property="Background" Value="{DynamicResource SuccessTintBrush}" />
+        </Style>
+        <Style Selector="Border.badge.bad">
+            <Setter Property="Background" Value="{DynamicResource DangerTintBrush}" />
+        </Style>
+        <Style Selector="Border.badge.todo">
+            <Setter Property="Background" Value="{DynamicResource NeutralTintBrush}" />
+        </Style>
+        <Style Selector="TextBlock.status">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+        </Style>
+        <Style Selector="TextBlock.status.done">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+        <Style Selector="TextBlock.status.bad">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+        </Style>
+        <Style Selector="TextBlock.status.todo">
+            <Setter Property="Foreground" Value="{DynamicResource NeutralBrush}" />
+        </Style>
+        <Style Selector="Ellipse.lamp">
+            <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+        </Style>
+        <Style Selector="Ellipse.lamp.online">
+            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- One task card, used by all three columns -->
+        <DataTemplate x:Key="TaskCard" x:DataType="m:TaskDto">
+            <Border Classes="taskcard" PointerPressed="Card_Pressed" PointerMoved="Card_Moved" PointerReleased="Card_Released">
+                <StackPanel Spacing="5">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Number, StringFormat='#{0}'}" Classes="muted" />
+                        <Border Grid.Column="1" CornerRadius="8" Padding="8,1" Classes="badge"
+                                Classes.done="{Binding Badge, Converter={x:Static c:StatusBrushConverter.IsDone}}"
+                                Classes.bad="{Binding Badge, Converter={x:Static c:StatusBrushConverter.IsBad}}"
+                                Classes.todo="{Binding Badge, Converter={x:Static c:StatusBrushConverter.IsTodo}}">
+                            <TextBlock Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold" Classes="status"
+                                       Classes.done="{Binding Badge, Converter={x:Static c:StatusBrushConverter.IsDone}}"
+                                       Classes.bad="{Binding Badge, Converter={x:Static c:StatusBrushConverter.IsBad}}"
+                                       Classes.todo="{Binding Badge, Converter={x:Static c:StatusBrushConverter.IsTodo}}" />
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" MaxLines="2"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+
+        <!-- What the agent does right now -->
+        <ctl:Card>
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Ellipse Width="12" Height="12" VerticalAlignment="Center"
+                             Classes="lamp" Classes.live="{Binding IsRunning}"
+                             Classes.online="{Binding IsOnline}" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="{Binding NowTitle}" Classes="h1" FontSize="18" />
+                        <TextBlock Text="{Binding NowDetail}" Classes="muted" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Elapsed}" Classes="number" FontSize="24"
+                               Foreground="{DynamicResource IndigoTextBrush}" VerticalAlignment="Center" />
+                </Grid>
+                <ProgressBar IsIndeterminate="True" Height="3" Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource ButtonBrush}"
+                             IsVisible="{Binding IsRunning}" />
+            </StackPanel>
+        </ctl:Card>
+
+        <!-- The board -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,Auto" RowDefinitions="*,Auto">
+
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Height="32"><TextBlock Text="BACKLOG" Classes="label" VerticalAlignment="Center" /></Border>
+                <ctl:Card x:Name="BacklogZone" Classes="zone" Scroll="True" DragDrop.AllowDrop="True">
+                    <ItemsControl Margin="8" ItemsSource="{Binding Backlog}" ItemTemplate="{StaticResource TaskCard}" />
+                </ctl:Card>
+            </DockPanel>
+
+            <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Height="32">
+                    <TextBlock Text="UP NEXT" Classes="label" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Content="{Binding QueueButton}" Command="{Binding ToggleQueueCommand}" Classes="accent sm" MinWidth="96" />
+                </Grid>
+                <ctl:Card x:Name="StagedZone" Classes="zone" DragDrop.AllowDrop="True">
+                    <Panel>
+                        <TextBlock Text="Drag tasks here, in the order they should run" Classes="muted" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                   IsVisible="{Binding ShowHint}" />
+                        <ScrollViewer>
+                            <StackPanel Margin="8">
+                                <ItemsControl ItemsSource="{Binding Running}" ItemTemplate="{StaticResource TaskCard}" />
+                                <ItemsControl x:Name="StagedItems" ItemsSource="{Binding Staged}" ItemTemplate="{StaticResource TaskCard}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Panel>
+                </ctl:Card>
+            </DockPanel>
+
+            <DockPanel Grid.Column="2" Margin="12,0,0,0">
+                <Border DockPanel.Dock="Top" Height="32"><TextBlock Text="FINISHED" Classes="label" VerticalAlignment="Center" /></Border>
+                <ctl:Card Classes="zone" Scroll="True">
+                    <ItemsControl Margin="8" ItemsSource="{Binding Finished}" ItemTemplate="{StaticResource TaskCard}" />
+                </ctl:Card>
+            </DockPanel>
+
+            <!-- Details of the selected task -->
+            <DockPanel x:Name="Detail" Grid.Column="3" Grid.RowSpan="2" Width="320" Margin="12,0,0,0" IsVisible="{Binding HasSelection}">
+                <Border DockPanel.Dock="Top" Height="32"><TextBlock Text="TASK" Classes="label" VerticalAlignment="Center" /></Border>
+                <ctl:Card>
+                <Grid RowDefinitions="Auto,*">
+                    <StackPanel Spacing="10" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding Selected.Title}" Classes="h1" FontSize="14" TextWrapping="Wrap" MaxLines="3" />
+                        <WrapPanel>
+                            <Button Content="Run now" Command="{Binding RunSelectedCommand}" Classes="accent sm"
+                                    Margin="0,0,8,6" IsVisible="{Binding !IsFinishedSelected}" />
+                            <Button Content="Mark completed" Command="{Binding AcceptSelectedCommand}" Classes="accent sm"
+                                    Margin="0,0,8,6" IsVisible="{Binding CanAccept}" />
+                            <Button Content="Rerun with comment" Command="{Binding StartCommentCommand}" Classes="sm"
+                                    Margin="0,0,8,6" IsVisible="{Binding CanRerun}" />
+                        </WrapPanel>
+                        <StackPanel Spacing="8" IsVisible="{Binding IsCommenting}">
+                            <TextBox Text="{Binding CommentText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84"
+                                     PlaceholderText="What should the agent change this time?" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Send and run" Command="{Binding RerunWithCommentCommand}" Classes="accent sm" />
+                                <Button Content="Cancel" Command="{Binding CancelCommentCommand}" Classes="sm" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" Classes="edge">
+                        <SelectableTextBlock Text="{Binding DetailText}" TextWrapping="Wrap" Foreground="{DynamicResource DetailTextBrush}"
+                                             FontFamily="Consolas,Menlo,monospace" FontSize="11" LineHeight="16" />
+                    </ScrollViewer>
+                </Grid>
+            </ctl:Card>
+            </DockPanel>
+        </Grid>
+
+        <!-- Message and latest jobs -->
+        <StackPanel Grid.Row="2" Spacing="8">
+            <TextBlock Text="{Binding Message}" Classes="muted" />
+            <ItemsControl ItemsSource="{Binding History}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryItem">
+                        <Border CornerRadius="10" Padding="10,5" Background="{DynamicResource CardBrush}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Job}" Classes="muted" />
+                                <TextBlock Text="{Binding Outcome}" FontSize="12" FontWeight="SemiBold" Classes="status"
+                                           Classes.done="{Binding Outcome, Converter={x:Static c:StatusBrushConverter.IsDone}}"
+                                           Classes.bad="{Binding Outcome, Converter={x:Static c:StatusBrushConverter.IsBad}}"
+                                           Classes.todo="{Binding Outcome, Converter={x:Static c:StatusBrushConverter.IsTodo}}" />
+                                <TextBlock Text="{Binding Duration}" Classes="muted" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Grid>
+</UserControl>

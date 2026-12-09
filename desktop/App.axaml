@@ -1,0 +1,346 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SpecdeskDesk.App"
+             xmlns:local="using:SpecdeskDesk"
+             xmlns:ctl="using:SpecdeskDesk.Controls"
+             RequestedThemeVariant="Dark">
+
+    <Application.DataTemplates>
+        <local:ViewLocator />
+    </Application.DataTemplates>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ControlTheme x:Key="{x:Type ctl:Card}" TargetType="ctl:Card">
+                <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="Padding" Value="18" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border x:Name="PART_Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                                Padding="{TemplateBinding Padding}" ClipToBounds="True">
+                            <DockPanel>
+                                <Grid x:Name="PART_Header" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10" IsVisible="False">
+                                    <TextBlock Text="{TemplateBinding Title}" Classes="label" VerticalAlignment="Center" />
+                                    <ContentPresenter Grid.Column="1" Content="{TemplateBinding Actions}" />
+                                </Grid>
+                                <ScrollViewer x:Name="PART_Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <!-- surfaces -->
+                    <SolidColorBrush x:Key="WindowBrush">#0A0F1E</SolidColorBrush>
+                    <SolidColorBrush x:Key="SidebarBrush">#0D1426</SolidColorBrush>
+                    <SolidColorBrush x:Key="CardBrush">#121A2F</SolidColorBrush>
+                    <SolidColorBrush x:Key="CardBorderBrush">#1E2A47</SolidColorBrush>
+                    <SolidColorBrush x:Key="DividerBrush">#1A2440</SolidColorBrush>
+                    <SolidColorBrush x:Key="OutlineBrush">#2A3566</SolidColorBrush>
+                    <SolidColorBrush x:Key="InputBrush">#0D1427</SolidColorBrush>
+                    <SolidColorBrush x:Key="InputBorderBrush">#24304F</SolidColorBrush>
+                    <SolidColorBrush x:Key="ButtonBrush">#1B2540</SolidColorBrush>
+                    <SolidColorBrush x:Key="ButtonHoverBrush">#26335A</SolidColorBrush>
+                    <SolidColorBrush x:Key="SelectedBrush">#232E57</SolidColorBrush>
+                    <SolidColorBrush x:Key="ListHoverBrush">#18223D</SolidColorBrush>
+                    <SolidColorBrush x:Key="ChipBrush">#1A2440</SolidColorBrush>
+                    <SolidColorBrush x:Key="RowHoverBrush">#172041</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActiveBrush">#1D2850</SolidColorBrush>
+                    <SolidColorBrush x:Key="RaisedBrush">#16203D</SolidColorBrush>
+                    <SolidColorBrush x:Key="DropTargetBrush">#141C38</SolidColorBrush>
+                    <SolidColorBrush x:Key="MatchBrush">#1B2450</SolidColorBrush>
+                    <SolidColorBrush x:Key="CitationBadgeBrush">#312E81</SolidColorBrush>
+                    <SolidColorBrush x:Key="WhereBadgeBrush">#1F2B57</SolidColorBrush>
+                    <SolidColorBrush x:Key="BackdropBrush">#CC050810</SolidColorBrush>
+                    <SolidColorBrush x:Key="ScrollThumbBrush">#3B4A78</SolidColorBrush>
+                    <BoxShadows x:Key="ModalShadow">0 18 60 0 #99000000</BoxShadows>
+                    <!-- accent -->
+                    <SolidColorBrush x:Key="AccentBrush">#6366F1</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentButtonBrush">#6366F1</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentHoverBrush">#7C7FF5</SolidColorBrush>
+                    <SolidColorBrush x:Key="OnAccentBrush">White</SolidColorBrush>
+                    <!-- text -->
+                    <SolidColorBrush x:Key="HeadingBrush">#F1F4FB</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextBrush">#E6EAF5</SolidColorBrush>
+                    <SolidColorBrush x:Key="SoftTextBrush">#C7D0EA</SolidColorBrush>
+                    <SolidColorBrush x:Key="DetailTextBrush">#B6C0DA</SolidColorBrush>
+                    <SolidColorBrush x:Key="LabelBrush">#7C88A8</SolidColorBrush>
+                    <SolidColorBrush x:Key="MutedBrush">#8B95B0</SolidColorBrush>
+                    <SolidColorBrush x:Key="FaintBrush">#9AA6C4</SolidColorBrush>
+                    <SolidColorBrush x:Key="IndigoTextBrush">#A5B4FC</SolidColorBrush>
+                    <SolidColorBrush x:Key="CitationBadgeTextBrush">#C7D2FE</SolidColorBrush>
+                    <!-- chat bubbles -->
+                    <SolidColorBrush x:Key="UserBubbleBrush">#4F46E5</SolidColorBrush>
+                    <SolidColorBrush x:Key="UserBubbleTextBrush">#F1F5F9</SolidColorBrush>
+                    <SolidColorBrush x:Key="AnswerBubbleBrush">#1A2440</SolidColorBrush>
+                    <SolidColorBrush x:Key="AnswerBubbleTextBrush">#F1F5F9</SolidColorBrush>
+                    <!-- status; a tint is the same colour at low opacity -->
+                    <SolidColorBrush x:Key="SuccessBrush">#4ADE80</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerBrush">#F87171</SolidColorBrush>
+                    <SolidColorBrush x:Key="NeutralBrush">#94A3B8</SolidColorBrush>
+                    <SolidColorBrush x:Key="WarningBrush">#FBBF24</SolidColorBrush>
+                    <SolidColorBrush x:Key="SuccessTintBrush">#224ADE80</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerTintBrush">#22F87171</SolidColorBrush>
+                    <SolidColorBrush x:Key="NeutralTintBrush">#2294A3B8</SolidColorBrush>
+                    <SolidColorBrush x:Key="WarningTintBrush">#22FBBF24</SolidColorBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <!-- surfaces -->
+                    <SolidColorBrush x:Key="WindowBrush">#F4F6FB</SolidColorBrush>
+                    <SolidColorBrush x:Key="SidebarBrush">#ECEFF7</SolidColorBrush>
+                    <SolidColorBrush x:Key="CardBrush">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="CardBorderBrush">#DDE2EE</SolidColorBrush>
+                    <SolidColorBrush x:Key="DividerBrush">#DDE2EE</SolidColorBrush>
+                    <SolidColorBrush x:Key="OutlineBrush">#D3D9EA</SolidColorBrush>
+                    <SolidColorBrush x:Key="InputBrush">#F7F8FC</SolidColorBrush>
+                    <SolidColorBrush x:Key="InputBorderBrush">#C9D0E3</SolidColorBrush>
+                    <SolidColorBrush x:Key="ButtonBrush">#E8EBF5</SolidColorBrush>
+                    <SolidColorBrush x:Key="ButtonHoverBrush">#DCE1F0</SolidColorBrush>
+                    <SolidColorBrush x:Key="SelectedBrush">#DDE1FB</SolidColorBrush>
+                    <SolidColorBrush x:Key="ListHoverBrush">#E3E7F4</SolidColorBrush>
+                    <SolidColorBrush x:Key="ChipBrush">#ECEFF7</SolidColorBrush>
+                    <SolidColorBrush x:Key="RowHoverBrush">#EEF0F9</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActiveBrush">#E2E6FA</SolidColorBrush>
+                    <SolidColorBrush x:Key="RaisedBrush">#EEF1F9</SolidColorBrush>
+                    <SolidColorBrush x:Key="DropTargetBrush">#EEF0FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="MatchBrush">#EEF0FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="CitationBadgeBrush">#E0E7FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="WhereBadgeBrush">#E0E7FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="BackdropBrush">#66101828</SolidColorBrush>
+                    <SolidColorBrush x:Key="ScrollThumbBrush">#A8B2CF</SolidColorBrush>
+                    <BoxShadows x:Key="ModalShadow">0 18 60 0 #402A3350</BoxShadows>
+                    <!-- accent; buttons are darker because white on #6366F1 is below 4.5:1 -->
+                    <SolidColorBrush x:Key="AccentBrush">#6366F1</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentButtonBrush">#4F46E5</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentHoverBrush">#4338CA</SolidColorBrush>
+                    <SolidColorBrush x:Key="OnAccentBrush">White</SolidColorBrush>
+                    <!-- text -->
+                    <SolidColorBrush x:Key="HeadingBrush">#0F172A</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextBrush">#1E293B</SolidColorBrush>
+                    <SolidColorBrush x:Key="SoftTextBrush">#334155</SolidColorBrush>
+                    <SolidColorBrush x:Key="DetailTextBrush">#334155</SolidColorBrush>
+                    <SolidColorBrush x:Key="LabelBrush">#4B5675</SolidColorBrush>
+                    <SolidColorBrush x:Key="MutedBrush">#4B5675</SolidColorBrush>
+                    <SolidColorBrush x:Key="FaintBrush">#4B5675</SolidColorBrush>
+                    <SolidColorBrush x:Key="IndigoTextBrush">#3730A3</SolidColorBrush>
+                    <SolidColorBrush x:Key="CitationBadgeTextBrush">#312E81</SolidColorBrush>
+                    <!-- chat bubbles -->
+                    <SolidColorBrush x:Key="UserBubbleBrush">#4F46E5</SolidColorBrush>
+                    <SolidColorBrush x:Key="UserBubbleTextBrush">#F1F5F9</SolidColorBrush>
+                    <SolidColorBrush x:Key="AnswerBubbleBrush">#EEF1F8</SolidColorBrush>
+                    <SolidColorBrush x:Key="AnswerBubbleTextBrush">#1E293B</SolidColorBrush>
+                    <!-- status; a tint is the same colour at low opacity -->
+                    <SolidColorBrush x:Key="SuccessBrush">#166534</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerBrush">#991B1B</SolidColorBrush>
+                    <SolidColorBrush x:Key="NeutralBrush">#475569</SolidColorBrush>
+                    <SolidColorBrush x:Key="WarningBrush">#92400E</SolidColorBrush>
+                    <SolidColorBrush x:Key="SuccessTintBrush">#22166534</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerTintBrush">#22991B1B</SolidColorBrush>
+                    <SolidColorBrush x:Key="NeutralTintBrush">#22475569</SolidColorBrush>
+                    <SolidColorBrush x:Key="WarningTintBrush">#2292400E</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <Fluent2Theme />
+
+        <!-- Card: the one surface (see Controls/Card.cs). Variants: zone = inner drop/list area, modal = dialog; backdrop dims behind a modal -->
+        <Style Selector="ctl|Card.zone">
+            <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="ctl|Card.zone.over">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource DropTargetBrush}" />
+        </Style>
+        <Style Selector="ctl|Card.modal">
+            <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+            <Setter Property="Padding" Value="22" />
+            <Setter Property="Margin" Value="32" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ctl|Card.modal /template/ Border#PART_Surface">
+            <Setter Property="BoxShadow" Value="{DynamicResource ModalShadow}" />
+        </Style>
+        <Style Selector="Border.backdrop">
+            <Setter Property="Background" Value="{DynamicResource BackdropBrush}" />
+        </Style>
+        <!-- Text roles -->
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource HeadingBrush}" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource LabelBrush}" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </Style>
+        <Style Selector="TextBlock.number">
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource HeadingBrush}" />
+        </Style>
+
+        <!-- Buttons: one base look (secondary). Combine classes for the rest:
+             accent = filled indigo, ghost = no fill, sm / lg = size, icon = small square -->
+        <Style Selector="Button">
+            <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Transitions">
+                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.15" /></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="{DynamicResource AccentButtonBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
+        <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
+        </Style>
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </Style>
+        <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.sm">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.lg">
+            <Setter Property="MinHeight" Value="40" />
+        </Style>
+        <Style Selector="Button.icon">
+            <Setter Property="MinWidth" Value="24" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+        <!-- Filter chips above a list -->
+        <Style Selector="Button.seg">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </Style>
+        <Style Selector="Button.seg.on">
+            <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+
+        <!-- Text boxes -->
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+
+        <!-- Lists: rounded rows, calm selection -->
+        <Style Selector="ListBoxItem">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Margin" Value="0,1" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ListHoverBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+        </Style>
+
+        <!-- A pulsing lamp for "the agent is working" -->
+        <Style Selector="Ellipse.live">
+            <Style.Animations>
+                <Animation Duration="0:0:1.3" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                    <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.2" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- New chat bubbles fade in -->
+        <Style Selector="Border.bubble">
+            <Style.Animations>
+                <Animation Duration="0:0:0.28" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- Sidebar items -->
+        <Style Selector="ListBoxItem.nav">
+            <Setter Property="Padding" Value="14,11" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+            <!-- Thin scrollbars that float over the content and fade away; no arrows -->
+        <Style Selector="ScrollViewer">
+            <Setter Property="AllowAutoHide" Value="True" />
+        </Style>
+        <!-- A scroll area inside a padded card: the bar sits near the card edge, the content keeps the card padding -->
+        <Style Selector="ScrollViewer.edge">
+            <Setter Property="Margin" Value="0,0,-16,0" />
+            <Setter Property="Padding" Value="0,0,16,0" />
+        </Style>
+        <Style Selector="ScrollBar">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ScrollBar /template/ RepeatButton">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ScrollBar /template/ Thumb">
+            <Setter Property="Background" Value="{DynamicResource ScrollThumbBrush}" />
+        </Style>
+        <Style Selector="ScrollBar:vertical">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="Margin" Value="0,8" />
+        </Style></Application.Styles>
+</Application>

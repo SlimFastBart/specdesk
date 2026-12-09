@@ -1,0 +1,246 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpecdeskDesk.ViewModels"
+             xmlns:ctl="using:SpecdeskDesk.Controls"
+             x:Class="SpecdeskDesk.Views.GitView"
+             x:DataType="vm:GitViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.diffline">
+            <Setter Property="Padding" Value="10,1" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.diffline.add">
+            <Setter Property="Background" Value="{DynamicResource SuccessTintBrush}" />
+        </Style>
+        <Style Selector="Border.diffline.del">
+            <Setter Property="Background" Value="{DynamicResource DangerTintBrush}" />
+        </Style>
+        <Style Selector="Border.diffline.hunk">
+            <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+        </Style>
+        <Style Selector="Border.diffline TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FontFamily" Value="Consolas,Menlo,monospace" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Border.diffline.meta TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </Style>
+        <Style Selector="Border.splitcell">
+            <Setter Property="Padding" Value="10,1" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="Border.splitcell.del">
+            <Setter Property="Background" Value="{DynamicResource DangerTintBrush}" />
+        </Style>
+        <Style Selector="Border.splitcell.add">
+            <Setter Property="Background" Value="{DynamicResource SuccessTintBrush}" />
+        </Style>
+        <Style Selector="Border.splitcell.hunk">
+            <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+        </Style>
+        <Style Selector="Border.splitcell.empty">
+            <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="Border.splitcell TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FontFamily" Value="Consolas,Menlo,monospace" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.badge.agent">
+            <Setter Property="Background" Value="{DynamicResource WarningTintBrush}" />
+        </Style>
+        <Style Selector="Border.badge.agent TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+        <StackPanel Spacing="2">
+            <TextBlock Text="Git" Classes="h1" />
+            <TextBlock Text="Branch, changes and commits of the project. Nothing is forced or reset: undo is a revert." Classes="muted" />
+        </StackPanel>
+
+        <!-- Current branch, new branch, pull and push; the parts wrap to a second line when the window is narrow -->
+        <ctl:Card Grid.Row="1" Padding="14,12,14,6">
+            <StackPanel>
+                <WrapPanel>
+                    <StackPanel Spacing="4" Margin="0,0,16,8">
+                        <TextBlock Text="CURRENT BRANCH" Classes="label" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" MinWidth="260" />
+                            <Border Classes="badge agent" IsVisible="{Binding IsTaskBranch}">
+                                <TextBlock Text="agent branch" FontSize="11" />
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,16,8">
+                        <Button Content="+ New branch" Command="{Binding BeginNewBranchCommand}" Classes="sm" IsVisible="{Binding !IsCreatingBranch}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsCreatingBranch}">
+                            <TextBox Text="{Binding NewBranchName}" PlaceholderText="branch name (spaces become dashes)" MinWidth="240">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding CreateBranchCommand}" />
+                                    <KeyBinding Gesture="Escape" Command="{Binding CancelNewBranchCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button Content="Create" Command="{Binding CreateBranchCommand}" Classes="accent sm" />
+                            <Button Content="Cancel" Command="{Binding CancelNewBranchCommand}" Classes="sm" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,16,8">
+                        <Button Content="Stash" Command="{Binding StashCommand}" Classes="sm" IsVisible="{Binding HasChanges}" />
+                        <Button Content="{Binding PopLabel}" Command="{Binding PopStashCommand}" Classes="sm" IsVisible="{Binding HasStash}" />
+                        <Button Content="Merge..." Command="{Binding BeginMergeCommand}" Classes="sm" IsVisible="{Binding !IsMerging}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsMerging}">
+                            <ComboBox ItemsSource="{Binding MergeSources}" SelectedItem="{Binding MergeSource}" MinWidth="180" />
+                            <TextBlock Text="{Binding MergeSummary}" Classes="muted" VerticalAlignment="Center" />
+                            <Button Content="Merge" Command="{Binding MergeCommand}" Classes="accent sm" />
+                            <Button Content="Cancel" Command="{Binding CancelMergeCommand}" Classes="sm" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding Sync}" Classes="muted" VerticalAlignment="Center" />
+                        <Button Content="Pull" Command="{Binding PullCommand}" Classes="sm" IsEnabled="{Binding CanPull}" />
+                        <Button Content="Push" Command="{Binding PushCommand}" Classes="accent sm" IsEnabled="{Binding !IsBusy}" />
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Text="{Binding Message}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6" />
+            </StackPanel>
+        </ctl:Card>
+
+        <Grid Grid.Row="2" ColumnDefinitions="360,*" ColumnSpacing="14">
+            <!-- Changes / History -->
+            <ctl:Card Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <StackPanel>
+                        <Grid ColumnDefinitions="*,*" Margin="12,12,12,8" ColumnSpacing="8">
+                        <Button Content="Changes" Command="{Binding ShowChangesCommand}" Classes="sm" Classes.accent="{Binding ShowChanges}" HorizontalAlignment="Stretch" />
+                        <Button Grid.Column="1" Content="History" Command="{Binding ShowHistoryTabCommand}" Classes="sm" Classes.accent="{Binding ShowHistory}" HorizontalAlignment="Stretch" />
+                    </Grid>
+                        <StackPanel Margin="12,0,12,8" Spacing="6" IsVisible="{Binding ShowHistory}">
+                            <TextBox Text="{Binding HistoryFilter}" PlaceholderText="search: words, author:name, file:path" />
+                            <CheckBox IsChecked="{Binding AgentOnly}" Content="Only the agent's commits (Job NNN)" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding ShowChanges}">
+                        <CheckBox IsChecked="{Binding AllChecked}" IsThreeState="True" Content="{Binding CountText}" Margin="14,0,14,6" />
+                        <ListBox Grid.Row="1" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" Background="Transparent" Padding="6,0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:GitFileItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Folder}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Button Content="{Binding DiscardLabel}" Classes="ghost sm" Classes.accent="{Binding IsConfirmingDiscard}"
+                                                    Command="{Binding $parent[ListBox].((vm:GitViewModel)DataContext).DiscardCommand}"
+                                                    CommandParameter="{Binding}" />
+                                            <Border Classes="badge">
+                                                <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Grid.Row="1" Text="No local changes" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding HasNoChanges}" />
+                    </Grid>
+
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Commits}" SelectedItem="{Binding SelectedCommit}" IsVisible="{Binding ShowHistory}"
+                             Background="Transparent" Padding="6,0">
+                        <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style></ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CommitItem">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Sha}" /><Run Text="  " /><Run Text="{Binding Author}" /><Run Text="  " /><Run Text="{Binding When}" /><Run Text="{Binding TaskLabel}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Revert" Classes="ghost sm" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Command="{Binding $parent[ListBox].((vm:GitViewModel)DataContext).RevertCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- commit form, only for the Changes tab -->
+                    <StackPanel Grid.Row="2" Spacing="8" Margin="12" IsVisible="{Binding ShowChanges}">
+                        <TextBox Text="{Binding Summary}" PlaceholderText="Summary (required)" />
+                        <TextBox Text="{Binding Description}" PlaceholderText="Description" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" />
+                        <Button Content="{Binding CommitLabel}" Command="{Binding CommitCommand}" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+            </ctl:Card>
+
+            <!-- diff of the selected file, or of the picked commit with the files it touched -->
+            <ctl:Card Grid.Column="1" Padding="0">
+                <Grid RowDefinitions="Auto,Auto,*">
+                    <Grid ColumnDefinitions="*,Auto" Margin="16,12,12,8">
+                        <TextBlock Text="{Binding DiffTitle}" Classes="label" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Content="Unified" Command="{Binding SetUnifiedCommand}" Classes="sm" Classes.accent="{Binding IsUnified}" />
+                            <Button Content="Split" Command="{Binding SetSplitCommand}" Classes="sm" Classes.accent="{Binding IsSplit}" />
+                            <Button Content="Whole file" Command="{Binding SetWholeFileCommand}" Classes="sm" Classes.accent="{Binding IsWholeFile}" />
+                        </StackPanel>
+                    </Grid>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding CommitFiles}" SelectedItem="{Binding SelectedCommitFile}" IsVisible="{Binding ShowHistory}"
+                             Background="Transparent" MaxHeight="150" Margin="8,0,8,8">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GitFileItem">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <Border Classes="badge"><TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" /></Border>
+                                    <TextBlock Grid.Column="1" Text="{Binding Path}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsSplit}">
+                        <ItemsControl ItemsSource="{Binding SplitRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SplitLine">
+                                    <Grid ColumnDefinitions="*,*">
+                                        <Border Classes="splitcell" Classes.del="{Binding LeftDel}" Classes.hunk="{Binding IsHunk}" Classes.empty="{Binding LeftEmpty}">
+                                            <TextBlock Text="{Binding Left}" TextWrapping="Wrap" />
+                                        </Border>
+                                        <Border Grid.Column="1" Classes="splitcell" Classes.add="{Binding RightAdd}" Classes.hunk="{Binding IsHunk}" Classes.empty="{Binding RightEmpty}">
+                                            <TextBlock Text="{Binding Right}" TextWrapping="Wrap" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" IsVisible="{Binding ShowLines}">
+                        <ItemsControl ItemsSource="{Binding Diff}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DiffLine">
+                                    <Border Classes="diffline" Classes.add="{Binding IsAdd}" Classes.del="{Binding IsDel}"
+                                            Classes.hunk="{Binding IsHunk}" Classes.meta="{Binding IsMeta}">
+                                        <TextBlock Text="{Binding Text}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Grid.RowSpan="3" Text="Nothing to show yet" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding !HasDiff}" />
+                </Grid>
+            </ctl:Card>
+        </Grid>
+    </Grid>
+</UserControl>

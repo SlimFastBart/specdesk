@@ -1,0 +1,204 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpecdeskDesk.ViewModels"
+             xmlns:ctl="using:SpecdeskDesk.Controls"
+             xmlns:m="using:SpecdeskDesk.Models"
+             xmlns:c="using:SpecdeskDesk.Converters"
+             x:Class="SpecdeskDesk.Views.ChatView"
+             x:DataType="vm:ChatViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.cloud">
+            <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="Border.chatrow">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,7,6,7" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.chatrow:pointerover">
+            <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+        </Style>
+        <Style Selector="Border.chatrow.on">
+            <Setter Property="Background" Value="{DynamicResource ActiveBrush}" />
+        </Style>
+        <!-- flat buttons inside a row: no outline, no own hover box -->
+        <Style Selector="Button.rowbtn">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.rowbtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.dots">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Padding" Value="7,0,7,4" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource FaintBrush}" />
+        </Style>
+        <Style Selector="Button.dots:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource OutlineBrush}" />
+        </Style>
+        <Style Selector="Border.chatrow:pointerover Button.dots">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <!-- chat bubbles: the user's in indigo, the answers on the card colour -->
+        <Style Selector="Border.bubble">
+            <Setter Property="Background" Value="{DynamicResource AnswerBubbleBrush}" />
+        </Style>
+        <Style Selector="Border.bubble.user">
+            <Setter Property="Background" Value="{DynamicResource UserBubbleBrush}" />
+        </Style>
+        <Style Selector="Border.bubble SelectableTextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource AnswerBubbleTextBrush}" />
+        </Style>
+        <Style Selector="Border.bubble.user SelectableTextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource UserBubbleTextBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="ChatRow" x:DataType="vm:ChatItem">
+            <Border Classes="chatrow" Classes.on="{Binding IsSelected}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Button Classes="rowbtn" Command="{Binding OpenCommand}" IsVisible="{Binding !IsEditing}">
+                        <StackPanel Spacing="1">
+                            <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Messages, StringFormat='{}{0} messages'}" Classes="muted" FontSize="11" />
+                        </StackPanel>
+                    </Button>
+                    <TextBox IsVisible="{Binding IsEditing}" Text="{Binding EditText}" Padding="8,4">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding CommitRenameCommand}" />
+                            <KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="dots" Content="&#183;&#183;&#183;" FontWeight="Bold" IsVisible="{Binding !IsEditing}">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem x:DataType="vm:ChatItem" Header="{Binding PinLabel}" Command="{Binding PinCommand}" />
+                                <MenuItem x:DataType="vm:ChatItem" Header="Rename" Command="{Binding BeginRenameCommand}" />
+                                <Separator />
+                                <MenuItem x:DataType="vm:ChatItem" Header="Delete" Command="{Binding DeleteCommand}" Foreground="{DynamicResource DangerBrush}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid RowDefinitions="Auto,*" RowSpacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Text="Spec chat" Classes="h1" />
+                <TextBlock Text="Describe a change in one sentence. Approve the spec and it lands in the queue." Classes="muted" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="+ New chat" Command="{Binding NewChatCommand}" Classes="accent" VerticalAlignment="Center" />
+        </Grid>
+
+        <Grid x:Name="ChatGrid" Grid.Row="1" ColumnDefinitions="210,*,Auto" RowDefinitions="*,Auto">
+
+            <!-- Conversations: pinned ones first, each row has a menu on hover -->
+            <ctl:Card Padding="0" Scroll="True" Grid.RowSpan="2">
+                    <StackPanel Spacing="14" Margin="12">
+                        <StackPanel Spacing="4" IsVisible="{Binding HasPinned}">
+                            <Border Classes="cloud"><TextBlock Text="PINNED" Classes="label" /></Border>
+                            <ItemsControl ItemsSource="{Binding Pinned}" ItemTemplate="{StaticResource ChatRow}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <Border Classes="cloud"><TextBlock Text="CHATS" Classes="label" /></Border>
+                            <ItemsControl ItemsSource="{Binding Others}" ItemTemplate="{StaticResource ChatRow}" />
+                        </StackPanel>
+                    </StackPanel>
+            </ctl:Card>
+            <!-- Conversation -->
+            <ctl:Card x:Name="ChatCard" Grid.Column="1" Margin="14,0,0,0">
+                <Grid RowDefinitions="*,Auto,Auto" RowSpacing="12">
+                    <ScrollViewer x:Name="Scroller" Classes="edge">
+                        <Panel>
+                            <TextBlock Text="Try: add a --version flag to the command line"
+                                       Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       IsVisible="{Binding !Messages.Count}" />
+                            <ItemsControl ItemsSource="{Binding Messages}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ChatMessage">
+                                        <Border Classes="bubble" Classes.user="{Binding IsUser}" CornerRadius="14" Padding="14,10" Margin="0,4" MaxWidth="420"
+                                                HorizontalAlignment="{Binding IsUser, Converter={x:Static c:StatusBrushConverter.BubbleSide}}">
+                                            <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap"
+                                                                 LineHeight="21" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Panel>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                        <ProgressBar IsIndeterminate="True" Width="60" Height="3" Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource ButtonBrush}"
+                                     IsVisible="{Binding IsBusy}" />
+                        <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Content="Show spec" Command="{Binding ShowSpecCommand}" Classes="accent sm"
+                                IsVisible="{Binding CanShowSpec}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Spacing="8">
+                        <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding HasAttachments}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:Attachment">
+                                    <Grid Width="64" Height="64">
+                                        <Border CornerRadius="8" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource CardBorderBrush}">
+                                            <Image Source="{Binding Thumb}" Stretch="UniformToFill" />
+                                        </Border>
+                                        <Button Content="x" Click="RemoveAttachment_Click" Classes="icon"
+                                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
+                                                ToolTip.Tip="Remove" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="InputBox" Text="{Binding Input}" PlaceholderText="What do you want built?  Ctrl+V pastes a screenshot" AcceptsReturn="False">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SendCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button Grid.Column="1" Content="Attach" Click="Attach_Click" Classes="lg"
+                                    ToolTip.Tip="Add a screenshot (up to 4)" />
+                            <Button Grid.Column="2" Content="Send" Command="{Binding SendCommand}" Classes="accent lg" MinWidth="72" />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </ctl:Card>
+
+            <!-- Spec draft: only while there is one -->
+            <ctl:Card x:Name="DraftPanel" Grid.Column="2" Width="340" Margin="14,0,0,0" IsVisible="{Binding SpecOpen}">
+                <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding SpecTitle}" Classes="label" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Close" Command="{Binding CloseSpecCommand}" Classes="sm" />
+                    </Grid>
+                    <TextBox Grid.Row="1" Text="{Binding DraftMarkdown}" IsReadOnly="True" TextWrapping="Wrap"
+                             FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+                    <TextBlock Grid.Row="2" Text="{Binding DraftProblems}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasDraft}" />
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasDraft}">
+                        <Button Content="Approve and queue" Command="{Binding ApproveCommand}" Classes="accent" />
+                        <Button Content="Reject" Command="{Binding RejectCommand}" />
+                    </StackPanel>
+                </Grid>
+            </ctl:Card>
+        </Grid>
+    </Grid>
+</UserControl>
